@@ -37,12 +37,16 @@ def khoi_tao_csdl() -> None:
     import app.models  # noqa: F401
 
     try:
+        ds_bang = list(Base.metadata.tables.keys())
         Base.metadata.create_all(bind=engine)
-        print("Khởi tạo các bảng trên PostgreSQL (Neon) thành công!")
+        print(f"Khởi tạo các bảng trên PostgreSQL (Neon) thành công: {ds_bang}")
     except SQLAlchemyError as loi:
         print(f"Lỗi khi khởi tạo cơ sở dữ liệu: {loi}")
         raise
 
 
 if __name__ == "__main__":
-    khoi_tao_csdl()
+    # Gọi lại qua tên module đầy đủ app.database để dùng chung đúng một lớp Base
+    from app.database import khoi_tao_csdl as _khoi_tao_csdl
+
+    _khoi_tao_csdl()
