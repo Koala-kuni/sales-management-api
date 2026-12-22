@@ -62,6 +62,23 @@ class NhanVienCapNhat(BaseModel):
     luong_cb: Decimal | None = Field(default=None, ge=0)
     dang_lam_viec: bool | None = Field(default=None)
 
+    @field_validator("ho_ten", "chuc_vu")
+    @classmethod
+    def validate_chuoi_bat_buoc(cls, gia_tri: str | None) -> str:
+        if gia_tri is None:
+            raise ValueError("Trường này không được để null.")
+        gia_tri_sach = gia_tri.strip()
+        if len(gia_tri_sach) < 2:
+            raise ValueError("Giá trị phải có ít nhất 2 ký tự.")
+        return gia_tri_sach
+
+    @field_validator("luong_cb", "dang_lam_viec")
+    @classmethod
+    def validate_khong_null(cls, gia_tri: Decimal | bool | None) -> Decimal | bool:
+        if gia_tri is None:
+            raise ValueError("Trường này không được để null.")
+        return gia_tri
+
     @field_validator("email")
     @classmethod
     def validate_email(cls, gia_tri: str | None) -> str | None:
