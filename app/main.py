@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import LoiNghiepVu
 from app.database import get_db
 from app.routers import auth as auth_router
+from app.routers import nhan_vien as nhan_vien_router
+from app.routers import tai_khoan as tai_khoan_router
 
 app = FastAPI(
     title="Hệ thống API Quản lý Bán hàng và Tồn kho (IE221)",
@@ -25,6 +27,8 @@ async def xu_ly_loi_nghiep_vu(_: Request, loi: LoiNghiepVu) -> JSONResponse:
 
 
 app.include_router(auth_router.router)
+app.include_router(nhan_vien_router.router)
+app.include_router(tai_khoan_router.router)
 
 
 @app.get("/api/health", tags=["Kiểm tra hệ thống"])
