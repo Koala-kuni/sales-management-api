@@ -11,6 +11,11 @@ from app.routers import auth as auth_router
 from app.routers import nhan_vien as nhan_vien_router
 from app.routers import tai_khoan as tai_khoan_router
 
+from app.routers import auth as auth_router
+from app.routers import khach_hang as khach_hang_router
+from app.routers import nhan_vien as nhan_vien_router
+from app.routers import tai_khoan as tai_khoan_router
+
 app = FastAPI(
     title="Hệ thống API Quản lý Bán hàng và Tồn kho (IE221)",
     version="1.0.0",
@@ -29,7 +34,7 @@ async def xu_ly_loi_nghiep_vu(_: Request, loi: LoiNghiepVu) -> JSONResponse:
 app.include_router(auth_router.router)
 app.include_router(nhan_vien_router.router)
 app.include_router(tai_khoan_router.router)
-
+app.include_router(khach_hang_router.router)
 
 @app.get("/api/health", tags=["Kiểm tra hệ thống"])
 def health_check(db: Session = Depends(get_db)) -> dict[str, object]:
