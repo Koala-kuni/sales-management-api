@@ -61,6 +61,16 @@ class KhachHangCapNhat(BaseModel):
     email: str | None = Field(default=None, max_length=100)
     dia_chi: str | None = Field(default=None, max_length=255)
 
+    @field_validator("ho_ten")
+    @classmethod
+    def validate_ho_ten(cls, gia_tri: str | None) -> str:
+        if gia_tri is None:
+            raise ValueError("Họ tên khách hàng không được để null.")
+        gia_tri_sach = gia_tri.strip()
+        if len(gia_tri_sach) < 2:
+            raise ValueError("Họ tên khách hàng phải có ít nhất 2 ký tự.")
+        return gia_tri_sach
+
     @field_validator("email")
     @classmethod
     def validate_email(cls, gia_tri: str | None) -> str | None:
