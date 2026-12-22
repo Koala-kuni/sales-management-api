@@ -1,20 +1,38 @@
-from fastapi import Depends, FastAPI
+"""Điểm khởi chạy ứng dụng FastAPI và đăng ký các router."""
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import LoiNghiepVu
 from app.database import get_db
+from app.routers import auth as auth_router
 
 app = FastAPI(
-    title="Sales Management API",
+    title="Hệ thống API Quản lý Bán hàng và Tồn kho (IE221)",
     version="1.0.0",
 )
 
 
-@app.get("/api/health", tags=["Health"])
-def health_check(db: Session = Depends(get_db)):
-    result = db.execute(text("SELECT 1")).scalar()
+@app.exception_handler(LoiNghiepVu)
+async def xu_ly_loi_nghiep_vu(_: Request, loi: LoiNghiepVu) -> JSONResponse:
+    """Bắt tập trung các Custom Exception và trả phản hồi JSON theo mã HTTP tương ứng."""
+    return JSONResponse(
+        status_code=loi.ma_loi_http,
+        content={"detail": loi.thong_bao},
+    )
+
+
+app.include_router(auth_router.router)
+
+
+@app.get("/api/health", tags=["Kiểm tra hệ thống"])
+def health_check(db: Session = Depends(get_db)) -> dict[str, object]:
+    """Kiểm tra trạng thái máy chủ API và kết nối PostgreSQL trên Neon."""
+    ket_qua = db.execute(text("SELECT 1")).scalar()
     return {
         "status": "ok",
         "database": "connected",
-        "result": result,
+        "result": ket_qua,
     }
