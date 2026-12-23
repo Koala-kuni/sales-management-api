@@ -16,6 +16,7 @@ from app.routers import nhan_vien as nhan_vien_router
 from app.routers import san_pham as san_pham_router
 from app.routers import tai_khoan as tai_khoan_router
 from app.routers import ton_kho as ton_kho_router
+from app.routers import bao_cao as bao_cao_router
 
 app = FastAPI(
     title="Hệ thống API Quản lý Bán hàng và Tồn kho (IE221)",
@@ -36,13 +37,12 @@ app.include_router(auth_router.router)
 app.include_router(nhan_vien_router.router)
 app.include_router(tai_khoan_router.router)
 app.include_router(khach_hang_router.router)
-
 app.include_router(loai_sp_router.router)
 app.include_router(nha_cung_cap_router.router)
 app.include_router(san_pham_router.router)
 app.include_router(ton_kho_router.router)
 app.include_router(don_hang_router.router)
-
+app.include_router(bao_cao_router.router)
 
 @app.get("/api/health", tags=["Kiểm tra hệ thống"])
 def health_check(db: Session = Depends(get_db)) -> dict[str, object]:

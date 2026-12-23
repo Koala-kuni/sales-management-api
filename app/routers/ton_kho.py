@@ -9,7 +9,7 @@ from app.models.tai_khoan import TaiKhoan
 from app.schemas.san_pham import TON_KHO_TOI_DA, SanPhamPhanHoi
 from app.services.san_pham import DichVuSanPham
 
-router = APIRouter(prefix="/api/reports", tags=["Báo cáo tồn kho"])
+router = APIRouter(prefix="/api/reports", tags=["Báo cáo & Thống kê (Reports)"])
 
 
 @router.get(
