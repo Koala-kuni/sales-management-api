@@ -22,7 +22,7 @@ def test_rang_buoc_postgresql():
 
 
 def test_bo_yeu_cau(client):
-    bo_thu = json.loads((THU_MUC_GOC / "postman/TV2_2_1.postman_collection.json").read_text())
+    bo_thu = json.loads((THU_MUC_GOC / "postman/TV2_2_1.postman_collection.json").read_text(encoding="utf-8"))
     bien = {"baseUrl": ""}
     for muc in bo_thu["item"]:
         req = muc["request"]

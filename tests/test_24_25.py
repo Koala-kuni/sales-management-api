@@ -148,7 +148,7 @@ def test_mua_va_huy_dong_thoi(ban_hang):
 def test_postman_don_hang(client):
     """Chạy đúng thứ tự yêu cầu Postman với ba token riêng biệt."""
     duong_dan = THU_MUC_GOC / "postman/TV2_2_4_2_5.postman_collection.json"
-    bo_thu = json.loads(duong_dan.read_text())
+    bo_thu = json.loads(duong_dan.read_text(encoding="utf-8"))
     bien = {}
     for muc in bo_thu["item"]:
         req = muc["request"]

@@ -77,7 +77,7 @@ def test_nhap_va_bao_cao(client):
 def test_bo_yeu_cau_postman(client):
     """Chạy từng yêu cầu trong bộ Postman, đối chiếu mã HTTP và số tồn."""
     duong_dan = THU_MUC_GOC / "postman/TV2_2_2_2_3.postman_collection.json"
-    bo_thu = json.loads(duong_dan.read_text())
+    bo_thu = json.loads(duong_dan.read_text(encoding="utf-8"))
     token = {}
     for muc in bo_thu["item"]:
         req = muc["request"]
