@@ -1,13 +1,11 @@
 """Thử bán hàng, phân quyền và hoàn kho bằng tài khoản đăng nhập thật của bản demo."""
 
-import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
 import pytest
 
-from demo_21 import THU_MUC_GOC
 from app.database import SessionLocal
 from app.models import ChiTietDonHang, DonHang, KhachHang, SanPham
 
@@ -143,28 +141,3 @@ def test_mua_va_huy_dong_thoi(ban_hang):
         ds = list(nhom.map(huy, [url, url]))
         assert sorted(r.status_code for r in ds) == [200, 409]
         assert ton_kho() == [5, 2, 1]
-
-
-def test_postman_don_hang(client):
-    """Chạy đúng thứ tự yêu cầu Postman với ba token riêng biệt."""
-    duong_dan = THU_MUC_GOC / "postman/TV2_2_4_2_5.postman_collection.json"
-    bo_thu = json.loads(duong_dan.read_text(encoding="utf-8"))
-    bien = {}
-    for muc in bo_thu["item"]:
-        req = muc["request"]
-        url = req["url"].replace("{{baseUrl}}", "")
-        headers = {}
-        for h in req["header"]:
-            gia_tri = h["value"]
-            for ten_bien, token in bien.items():
-                gia_tri = gia_tri.replace("{{" + ten_bien + "}}", token)
-            headers[h["key"]] = gia_tri
-        raw = req.get("body", {}).get("raw")
-        res = client.request(req["method"], url, headers=headers, content=raw)
-        script = muc["event"][0]["script"]["exec"][0]
-        assert res.status_code == int(script.split("status(")[1].split(")")[0]), muc["name"]
-        if url == "/api/auth/login":
-            ten = json.loads(raw)["ten_dang_nhap"].removesuffix("_demo")
-            bien[ten + "Token"] = res.json()["access_token"]
-        if muc["name"].startswith("Tồn "):
-            assert res.json()["ton_kho"] == int(muc["name"].split()[-1])

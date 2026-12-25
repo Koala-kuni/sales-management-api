@@ -1,9 +1,8 @@
-"""Gửi các yêu cầu Postman qua FastAPI TestClient, không cần mở cổng mạng."""
+"""Kiểm thử ràng buộc PostgreSQL và dịch vụ loại sản phẩm, nhà cung cấp."""
 
-import json
 from sqlalchemy.dialects.postgresql import dialect
-from sqlalchemy.schema import CreateTable, CreateIndex
-from demo_21 import THU_MUC_GOC
+from sqlalchemy.schema import CreateIndex, CreateTable
+
 from app.database import Base
 
 
@@ -19,54 +18,6 @@ def test_rang_buoc_postgresql():
     assert "UNIQUE (sdt)" in str(CreateTable(ncc).compile(dialect=pg))
     index = next(i for i in loai.indexes if i.unique)
     assert "regexp_replace" in str(CreateIndex(index).compile(dialect=pg))
-
-
-def test_bo_yeu_cau(client):
-    bo_thu = json.loads((THU_MUC_GOC / "postman/TV2_2_1.postman_collection.json").read_text(encoding="utf-8"))
-    bien = {"baseUrl": ""}
-    for muc in bo_thu["item"]:
-        req = muc["request"]
-        url = req["url"].replace("{{baseUrl}}", "")
-        headers = {}
-        for h in req["header"]:
-            value = h["value"]
-            for key, val in bien.items():
-                value = value.replace("{{" + key + "}}", val)
-            headers[h["key"]] = value
-        raw = req.get("body", {}).get("raw")
-        res = client.request(req["method"], url, headers=headers, content=raw)
-        script = muc["event"][0]["script"]["exec"][0]
-        expected = int(script.split("status(")[1].split(")")[0])
-        print(muc["name"], res.status_code)
-        assert res.status_code == expected, muc["name"]
-        if url == "/api/auth/login":
-            role = res.json()["tai_khoan"]["vai_tro"].lower()
-            bien[role+"Token"] = res.json()["access_token"]
-        elif url == "/docs":
-            assert "SwaggerUIBundle" in res.text
-        elif url == "/openapi.json":
-            paths = res.json()["paths"]
-            for path, key in [("categories", "ma_loai_sp"), ("suppliers", "ma_ncc")]:
-                prefix = "/api/" + path
-                assert {"get", "post"} <= paths[prefix].keys()
-                assert {"get", "put", "delete"} <= paths[prefix + "/{" + key + "}"].keys()
-        elif res.status_code == 201:
-            if "categories" in url:
-                assert res.json()["ten_loai_sp"] == "Nội thất"
-            else:
-                assert res.json()["dang_hop_tac"] is True
-        elif res.status_code == 200 and req["method"] == "PUT":
-            for key, val in json.loads(raw).items():
-                assert res.json()[key] == val
-            if "categories" in url:
-                assert res.json()["ten_loai_sp"] == "Nội thất"
-            else:
-                assert res.json()["ten_ncc"] == "Việt An"
-                assert res.json()["sdt"] == "0901112223"
-        elif "?tu_khoa=" in url:
-            assert len(res.json()) == 1
-            key = "ma_loai_sp" if "categories" in url else "ma_ncc"
-            assert res.json()[0][key] == url.split("tu_khoa=")[1].split("&")[0]
 
 
 def test_cap_nhat_tung_truong(client):

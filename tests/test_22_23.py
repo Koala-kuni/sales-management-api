@@ -1,12 +1,8 @@
 """Kiểm thử sản phẩm và tồn kho trên CSDL riêng cho từng bài thử."""
 
-import json
-
-from demo_21 import THU_MUC_GOC
-
 
 def dang_nhap(client, vai_tro):
-    """Lấy thông tin xác thực như khi đăng nhập qua Postman."""
+    """Lấy thông tin xác thực như khi đăng nhập qua API."""
     phan_hoi = client.post("/api/auth/login", json={
         "ten_dang_nhap": vai_tro + "_demo", "mat_khau": "Demo21@local",
     })
@@ -68,37 +64,10 @@ def test_nhap_va_bao_cao(client):
         assert client.post(nhap, headers=admin, json={"so_luong": so_luong}).status_code == 422
     for sl, ton in [(2, 2), (3, 5)]:
         assert client.post(nhap, headers=admin, json={"so_luong": sl}).json()["ton_kho"] == ton
-    assert client.post(nhap, headers=admin, json={"so_luong": 2**31-1}).status_code == 409
+    assert client.post(nhap, headers=admin, json={"so_luong": 2**31 - 1}).status_code == 409
     for nguong, ket_qua in [(4, []), (5, [5]), (6, [5])]:
         ds = client.get(bao_cao, params={"nguong": nguong}, headers=admin).json()
         assert [dong["ton_kho"] for dong in ds] == ket_qua
-
-
-def test_bo_yeu_cau_postman(client):
-    """Chạy từng yêu cầu trong bộ Postman, đối chiếu mã HTTP và số tồn."""
-    duong_dan = THU_MUC_GOC / "postman/TV2_2_2_2_3.postman_collection.json"
-    bo_thu = json.loads(duong_dan.read_text(encoding="utf-8"))
-    token = {}
-    for muc in bo_thu["item"]:
-        req = muc["request"]
-        url = req["url"].replace("{{baseUrl}}", "")
-        headers = {}
-        for h in req["header"]:
-            gia_tri = h["value"]
-            for bien, gia_tri_bien in token.items():
-                gia_tri = gia_tri.replace("{{" + bien + "}}", gia_tri_bien)
-            headers[h["key"]] = gia_tri
-        raw = req.get("body", {}).get("raw")
-        res = client.request(req["method"], url, headers=headers, content=raw)
-        script = muc["event"][0]["script"]["exec"][0]
-        assert res.status_code == int(script.split("status(")[1].split(")")[0]), muc["name"]
-        if url == "/api/auth/login":
-            role = res.json()["tai_khoan"]["vai_tro"].lower()
-            token[role + "Token"] = res.json()["access_token"]
-        elif url == "/api/reports/low-stock?nguong=5" and res.status_code == 200:
-            assert [(sp["ma_sp"], sp["ton_kho"]) for sp in res.json()] == [
-                ("SP21", 0), ("C", 4), ("A", 5)
-            ]
 
 
 def test_giu_lich_su_giao_dich(client):
