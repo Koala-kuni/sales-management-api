@@ -32,7 +32,7 @@ def tao_access_token(du_lieu: dict[str, Any], thoi_han_phut: int | None = None) 
         else settings.ACCESS_TOKEN_EXPIRE_MINUTES
     )
     thoi_diem_het_han = datetime.now(timezone.utc) + timedelta(minutes=so_phut)
-    noi_dung.update({"exp": thoi_diem_het_han})
+    noi_dung.update({"exp": thoi_diem_het_han, "env": settings.APP_ENV})
 
     return jwt.encode(
         noi_dung,
@@ -49,6 +49,9 @@ def giai_ma_access_token(token: str) -> dict[str, Any]:
             settings.JWT_SECRET_KEY,
             algorithms=[settings.JWT_ALGORITHM],
         )
+        moi_truong_token = payload.get("env")
+        if moi_truong_token is not None and moi_truong_token != settings.APP_ENV:
+            raise LoiXacThuc("Token không thuộc môi trường hiện tại, vui lòng đăng nhập lại.")
         return payload
     except jwt.ExpiredSignatureError as loi:
         raise LoiXacThuc("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.") from loi

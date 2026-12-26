@@ -10,16 +10,18 @@ from app.dependencies.auth import yeu_cau_admin
 from app.models.lo_import import LoaiImportExcel, TrangThaiLoImport
 from app.models.tai_khoan import TaiKhoan
 from app.schemas.import_excel import (
+    KetQuaImportSuperstorePhanHoi,
     LoImportChiTietPhanHoi,
     LoImportTomTatPhanHoi,
     XacNhanImportYeuCau,
     XemTruocImportPhanHoi,
+    XemTruocSuperstorePhanHoi,
 )
 from app.services.import_excel import (
     KICH_THUOC_FILE_TOI_DA_BYTES,
     DichVuImportExcel,
 )
-
+from app.services.superstore_import import DichVuImportSuperstore
 router = APIRouter(
     prefix="/api/imports",
     tags=["Nhập dữ liệu từ Excel (Batch Imports)"],
@@ -114,6 +116,56 @@ async def xem_truoc_import_nhap_kho(
         noi_dung=noi_dung,
         ma_lo_tuy_chon=ma_lo,
     )
+
+
+@router.post(
+    "/superstore/preview",
+    response_model=XemTruocSuperstorePhanHoi,
+    status_code=status.HTTP_200_OK,
+    summary="Upload, kiểm tra và xem trước Dataset Superstore (Admin - Môi trường Superstore)",
+    responses={
+        400: {"description": "Sai định dạng .xlsx, file hỏng hoặc vượt giới hạn dung lượng"},
+        403: {"description": "Chỉ Admin trong môi trường Superstore Local mới được phép thực hiện"},
+        409: {"description": "Database Superstore đã có dữ liệu nghiệp vụ hoặc mã lô đã xác nhận"},
+        422: {"description": "Thiếu sheet, thiếu cột bắt buộc hoặc dữ liệu trong file có lỗi"},
+    },
+)
+async def xem_truoc_import_superstore(
+    file: UploadFile = File(..., description="File Dataset_Superstore.xlsx đầy đủ 6 sheet chuẩn"),
+    ma_lo: str | None = Form(
+        default=None, description="Mã lô tùy chọn (nếu bỏ trống hệ thống tự sinh)"
+    ),
+    tai_khoan: TaiKhoan = Depends(yeu_cau_admin),
+    db: Session = Depends(get_db),
+) -> XemTruocSuperstorePhanHoi:
+    """Đọc, kiểm tra và tổng hợp thống kê dự kiến từ Dataset_Superstore.xlsx mà chưa ghi dữ liệu nghiệp vụ."""
+    noi_dung = await file.read()
+    return DichVuImportSuperstore(db, tai_khoan).xem_truoc_file(
+        ten_file=file.filename or "",
+        noi_dung=noi_dung,
+        ma_lo_tuy_chon=ma_lo,
+    )
+
+
+@router.post(
+    "/superstore/{ma_lo}/confirm",
+    response_model=KetQuaImportSuperstorePhanHoi,
+    status_code=status.HTTP_200_OK,
+    summary="Xác nhận nhập trọn vẹn Dataset Superstore đã xem trước (Admin - Môi trường Superstore)",
+    responses={
+        403: {"description": "Chỉ Admin trong môi trường Superstore Local mới được phép thực hiện"},
+        404: {"description": "Không tìm thấy mã lô import Superstore"},
+        409: {"description": "Lô đã xác nhận, sai mã phiên/mã băm hoặc database đã có dữ liệu xung đột"},
+    },
+)
+def xac_nhan_import_superstore(
+    ma_lo: str,
+    du_lieu: XacNhanImportYeuCau,
+    tai_khoan: TaiKhoan = Depends(yeu_cau_admin),
+    db: Session = Depends(get_db),
+) -> KetQuaImportSuperstorePhanHoi:
+    """Nhập toàn bộ 8 bảng nghiệp vụ và khởi tạo tồn đầu trong 1 transaction; lỗi sẽ rollback toàn bộ."""
+    return DichVuImportSuperstore(db, tai_khoan).xac_nhan_lo(ma_lo=ma_lo, du_lieu=du_lieu)
 
 
 @router.post(

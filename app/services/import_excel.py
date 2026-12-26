@@ -1007,6 +1007,13 @@ class DichVuImportExcel(DichVuCoSo):
             if lo_import is None:
                 raise KhongTimThayDuLieu(f"Không tìm thấy lô import '{ma_lo}'.")
 
+            if lo_import.loai_import == LoaiImportExcel.SUPERSTORE.value:
+                raise LoiNghiepVu(
+                    f"Lô '{ma_lo}' là lô Import Dataset Superstore; vui lòng xác nhận qua "
+                    f"POST /api/imports/superstore/{ma_lo}/confirm.",
+                    ma_loi_http=400,
+                )
+
             if lo_import.trang_thai == TrangThaiLoImport.CONFIRMED.value:
                 raise TrungDuLieu(
                     f"Lô import '{ma_lo}' đã được xác nhận trước đó, không thể nhập trùng."
@@ -1117,9 +1124,44 @@ class DichVuImportExcel(DichVuCoSo):
             raise KhongTimThayDuLieu(f"Không tìm thấy lô import '{ma}'.")
 
         ds_loi_raw = self._doc_json_list(lo.danh_sach_loi_json)
+        ds_loi: list[LoiDongExcel] = []
+        for item in ds_loi_raw:
+            if isinstance(item, dict) and "sheet" in item:
+                cot_hien_thi = (
+                    f"[{item.get('sheet', '')}] {item.get('cot', '')}".strip()
+                    if item.get("cot")
+                    else f"[{item.get('sheet', '')}]"
+                )
+                ds_loi.append(
+                    LoiDongExcel(
+                        dong=int(item.get("dong") or 0),
+                        cot=cot_hien_thi,
+                        gia_tri=item.get("gia_tri"),
+                        nguyen_nhan=str(item.get("nguyen_nhan") or ""),
+                    )
+                )
+            else:
+                ds_loi.append(LoiDongExcel.model_validate(item))
+
         ds_giao_dich = self._dich_vu_kho.lay_danh_sach(
             ma_lo=lo.ma_lo, sap_xep="asc", bo_qua=0, gioi_han=SO_DONG_TOI_DA
         )
+
+        du_lieu_xem_truoc_raw = (
+            json.loads(lo.du_lieu_xem_truoc_json) if lo.du_lieu_xem_truoc_json else []
+        )
+        if isinstance(du_lieu_xem_truoc_raw, dict):
+            du_lieu_xem_truoc_sach = {
+                k: v for k, v in du_lieu_xem_truoc_raw.items() if k != "staging_file"
+            }
+            du_lieu_xem_truoc = [du_lieu_xem_truoc_sach]
+        else:
+            du_lieu_xem_truoc = du_lieu_xem_truoc_raw
+
+        ket_qua_raw = (
+            json.loads(lo.ket_qua_thuc_thi_json) if lo.ket_qua_thuc_thi_json else []
+        )
+        ket_qua_thuc_thi = [ket_qua_raw] if isinstance(ket_qua_raw, dict) else ket_qua_raw
 
         return LoImportChiTietPhanHoi(
             ma_lo=lo.ma_lo,
@@ -1136,8 +1178,8 @@ class DichVuImportExcel(DichVuCoSo):
             tong_so_dong=lo.tong_so_dong,
             so_dong_hop_le=lo.so_dong_hop_le,
             so_dong_loi=lo.so_dong_loi,
-            du_lieu_xem_truoc=self._doc_json_list(lo.du_lieu_xem_truoc_json),
-            danh_sach_loi=[LoiDongExcel.model_validate(item) for item in ds_loi_raw],
-            ket_qua_thuc_thi=self._doc_json_list(lo.ket_qua_thuc_thi_json),
+            du_lieu_xem_truoc=du_lieu_xem_truoc,
+            danh_sach_loi=ds_loi,
+            ket_qua_thuc_thi=ket_qua_thuc_thi,
             giao_dich_kho=ds_giao_dich,
         )

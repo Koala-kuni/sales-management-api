@@ -10,4 +10,6 @@ htmlcov/
 .DS_Store
 .env
 .env.local
+.env.superstore
+.superstore_staging/
 *.log

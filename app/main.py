@@ -1,10 +1,14 @@
 """Điểm khởi chạy ứng dụng FastAPI và đăng ký các router."""
 
+from pathlib import Path
+
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.exceptions import LoiNghiepVu
 from app.database import get_db
 from app.routers import auth as auth_router
@@ -55,10 +59,26 @@ app.include_router(xuat_bao_cao_router.router)
 
 @app.get("/api/health", tags=["Kiểm tra hệ thống"])
 def health_check(db: Session = Depends(get_db)) -> dict[str, object]:
-    """Kiểm tra trạng thái máy chủ API và kết nối PostgreSQL trên Neon."""
+    """Kiểm tra trạng thái máy chủ API, kết nối PostgreSQL và nhận diện môi trường chạy."""
     ket_qua = db.execute(text("SELECT 1")).scalar()
     return {
         "status": "ok",
         "database": "connected",
         "result": ket_qua,
+        "environment": settings.APP_ENV,
+        "superstore_import_enabled": settings.APP_ENV == "superstore",
+        "peer_urls": {
+            "demo": settings.DEMO_URL,
+            "superstore": settings.SUPERSTORE_URL,
+        },
     }
+
+
+# Giao diện và API dùng chung origin. Giữ nguyên các đường dẫn /docs và /api.
+frontend = Path(__file__).resolve().parents[1] / "frontend"
+app.mount("/ui", StaticFiles(directory=frontend), name="ui")
+
+
+@app.get("/", include_in_schema=False)
+def giao_dien() -> FileResponse:
+    return FileResponse(frontend / "index.html")
