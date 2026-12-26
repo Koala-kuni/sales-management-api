@@ -1,6 +1,6 @@
 # Tài liệu API – Hệ thống Quản lý Bán hàng và Tồn kho (IE221)
 
-Tài liệu mô tả đầy đủ **57 endpoint** thực tế được đăng ký trong FastAPI (`app/main.py`). Để xem chi tiết từng trường schema và thử nghiệm trực tiếp, truy cập Swagger UI tại `http://127.0.0.1:8000/docs`.
+Tài liệu mô tả đầy đủ **59 endpoint** thực tế được đăng ký trong FastAPI (`app/main.py`), bao gồm 57 endpoint gốc và 2 endpoint Import Dataset Superstore. Để xem chi tiết từng trường schema và thử nghiệm trực tiếp, truy cập Swagger UI tại `http://127.0.0.1:8000/docs` (Demo) hoặc `http://127.0.0.1:8001/docs` (Superstore).
 
 ---
 
@@ -27,13 +27,13 @@ Tài liệu mô tả đầy đủ **57 endpoint** thực tế được đăng k�
 
 ---
 
-## 2. Danh sách chi tiết 57 Endpoint theo nhóm
+## 2. Danh sách chi tiết 59 Endpoint theo nhóm
 
 ### 2.1. Kiểm tra hệ thống (1 endpoint)
 
 | Method | Endpoint | Quyền | Mô tả |
 |---|---|---|---|
-| `GET` | `/api/health` | Công khai | Kiểm tra tình trạng hoạt động của API (`{"status": "ok", ...}`). |
+| `GET` | `/api/health` | Công khai | Kiểm tra tình trạng hoạt động của API, kết nối PostgreSQL và môi trường hiện tại (`environment`, `superstore_import_enabled`, `peer_urls`). |
 
 ### 2.2. Xác thực – Authentication (3 endpoints)
 
@@ -136,15 +136,17 @@ Ví dụ đăng nhập:
 | `GET` | `/api/orders/{ma_dh}` | Admin & Staff | Path: `ma_dh` (Staff không xem được đơn của Staff khác -> `403`). |
 | `PUT` | `/api/orders/{ma_dh}/cancel` | Chỉ Admin | Hủy đơn `COMPLETED` có đủ lịch sử `BAN_HANG`, hoàn kho và ghi `HOAN_HUY_DON`; `409` nếu đã hủy hoặc là đơn lịch sử không có `BAN_HANG`. |
 
-### 2.11. Nhập dữ liệu từ Excel – Excel Import (6 endpoints)
+### 2.11. Nhập dữ liệu từ Excel – Excel Import (8 endpoints)
 
 | Method | Endpoint | Quyền | Tham số / Body chính |
 |---|---|---|---|
 | `GET` | `/api/imports/templates/{loai_mau}` | Chỉ Admin | Path `loai_mau`: `products` hoặc `restock` -> tải file `.xlsx` mẫu. |
 | `POST` | `/api/imports/products/preview` | Chỉ Admin | `multipart/form-data`: `file` (`.xlsx`), `ma_lo` (tùy chọn). Không thay đổi dữ liệu sản phẩm; trả về `ma_lo`, `ma_bam_file`, `ma_phien_preview`, `du_lieu_xem_truoc`. |
 | `POST` | `/api/imports/restock/preview` | Chỉ Admin | `multipart/form-data`: `file` (`.xlsx`), `ma_lo` (tùy chọn). Từ chối `422` nếu sai kiểu, sai cột, có dữ liệu hoặc công thức ở cột không tiêu đề. |
+| `POST` | `/api/imports/superstore/preview` | Chỉ Admin (Superstore) | `multipart/form-data`: `file` (`Dataset_Superstore.xlsx`), `ma_lo` (tùy chọn). Kiểm tra đủ 6 sheet, cột, FK, quy đổi VNĐ (`1 USD = 26.000 VNĐ`), trả thống kê & dữ liệu mẫu; chưa ghi dữ liệu nghiệp vụ (`403` ở môi trường Demo, `409` nếu DB đã có dữ liệu). |
+| `POST` | `/api/imports/superstore/{ma_lo}/confirm` | Chỉ Admin (Superstore) | Body JSON: `ma_bam_file`, `ma_phien_preview`. Nạp trọn vẹn 8 bảng nghiệp vụ + khởi tạo `TON_DAU` (`HE_THONG`) trong 1 transaction; rollback toàn bộ nếu lỗi (`409` nếu xác nhận trùng hoặc DB xung đột). |
 | `POST` | `/api/imports/{ma_lo}/confirm` | Chỉ Admin | Body JSON bắt buộc: `ma_bam_file`, `ma_phien_preview`. Kiểm tra khớp phiên mới nhất và tồn kho chưa đổi (`409` nếu lệch/trùng xác nhận); lỗi 1 dòng rollback cả lô. |
-| `GET` | `/api/imports` | Chỉ Admin | Query: `loai_import`, `trang_thai`, `bo_qua`, `gioi_han`. |
+| `GET` | `/api/imports` | Chỉ Admin | Query: `loai_import` (`TAO_SAN_PHAM`, `NHAP_THEM_HANG`, `SUPERSTORE`), `trang_thai`, `bo_qua`, `gioi_han`. |
 | `GET` | `/api/imports/{ma_lo}` | Chỉ Admin | Xem chi tiết trạng thái (`PREVIEW`, `INVALID`, `CONFIRMED`), dữ liệu xem trước, lỗi và kết quả thực thi. |
 
 ### 2.12. Báo cáo JSON – Reports (5 endpoints)

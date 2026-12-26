@@ -27,7 +27,8 @@ from app.database import Base, SessionLocal
 from app.main import app as api
 from app.models import LoaiSP, NhaCungCap, NhanVien, SanPham, TaiKhoan
 
-SOCKET_PG = os.getenv("TEST_PG_SOCKET") or os.getenv("TV2_TEST_PG_SOCKET")
+PG_URL_TEST = os.getenv("TEST_PG_URL")
+SOCKET_PG = os.getenv("TEST_PG_SOCKET") or os.getenv("TV2_TEST_PG_SOCKET") or PG_URL_TEST
 
 
 def tao_sqlite_thu_nghiem():
@@ -103,6 +104,9 @@ def lay_engine_hien_tai():
 
 def tao_url_pg_schema(ten_schema: str) -> str:
     assert SOCKET_PG
+    if PG_URL_TEST:
+        sep = "&" if "?" in PG_URL_TEST else "?"
+        return f"{PG_URL_TEST}{sep}options=-csearch_path%3D{ten_schema}"
     return (
         f"postgresql+psycopg://tv2@/postgres?host={SOCKET_PG}&options=-csearch_path%3D{ten_schema}"
     )
@@ -110,9 +114,24 @@ def tao_url_pg_schema(ten_schema: str) -> str:
 
 def tao_engine_pg_schema(ten_schema: str):
     assert SOCKET_PG
+    if PG_URL_TEST:
+        return create_engine(
+            PG_URL_TEST,
+            connect_args={"options": f"-csearch_path={ten_schema}"},
+        )
     return create_engine(
         "postgresql+psycopg://tv2@/postgres",
         connect_args={"host": SOCKET_PG, "options": f"-csearch_path={ten_schema}"},
+    )
+
+
+def tao_admin_engine_pg():
+    assert SOCKET_PG
+    if PG_URL_TEST:
+        return create_engine(PG_URL_TEST)
+    return create_engine(
+        "postgresql+psycopg://tv2@/postgres",
+        connect_args={"host": SOCKET_PG},
     )
 
 

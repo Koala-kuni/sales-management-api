@@ -92,3 +92,72 @@ class LoImportChiTietPhanHoi(LoImportTomTatPhanHoi):
     danh_sach_loi: list[LoiDongExcel] = Field(default_factory=list)
     ket_qua_thuc_thi: list[dict[str, Any]] = Field(default_factory=list)
     giao_dich_kho: list[LichSuKhoPhanHoi] = Field(default_factory=list)
+
+
+class LoiSuperstore(BaseModel):
+    """Mô tả chi tiết một lỗi kiểm tra dữ liệu trong workbook Dataset Superstore."""
+
+    sheet: str
+    dong: int | None = None
+    cot: str = ""
+    gia_tri: Any = None
+    nguyen_nhan: str
+
+    @field_validator("gia_tri", mode="before")
+    @classmethod
+    def chuan_hoa_gia_tri(cls, v: Any) -> Any:
+        return chuan_hoa_gia_tri_loi_json(v)
+
+
+class ThongKeSuperstore(BaseModel):
+    """Tổng hợp số lượng bản ghi và chỉ số kinh doanh tính trực tiếp từ Dataset Superstore."""
+
+    nhan_vien: int = 0
+    tai_khoan: int = 0
+    khach_hang: int = 0
+    loai_san_pham: int = 0
+    nha_cung_cap: int = 0
+    san_pham: int = 0
+    don_hang: int = 0
+    chi_tiet_don_hang: int = 0
+    ton_dau: int = 0
+    tong_ton_kho: int = 0
+    tong_doanh_thu: int = 0
+    ngay_bat_dau: str | None = None
+    ngay_ket_thuc: str | None = None
+    ty_gia_vnd: int = 26_000
+
+
+class XemTruocSuperstorePhanHoi(BaseModel):
+    """Phản hồi khi kiểm tra và xem trước workbook Dataset Superstore."""
+
+    ma_lo: str
+    loai_import: LoaiImportExcel
+    trang_thai: TrangThaiLoImport
+    ten_file: str
+    ma_bam_file: str
+    ma_phien_preview: str
+    hop_le: bool
+    co_the_xac_nhan: bool
+    thong_ke: ThongKeSuperstore
+    tong_so_loi: int = 0
+    tong_so_canh_bao: int = 0
+    danh_sach_loi: list[LoiSuperstore] = Field(default_factory=list)
+    danh_sach_canh_bao: list[str] = Field(default_factory=list)
+    du_lieu_mau: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
+    thong_bao: str
+
+
+class KetQuaImportSuperstorePhanHoi(BaseModel):
+    """Phản hồi sau khi xác nhận nạp trọn vẹn Dataset Superstore thành công."""
+
+    ma_lo: str
+    loai_import: LoaiImportExcel
+    trang_thai: TrangThaiLoImport
+    ten_file: str
+    ma_bam_file: str
+    ma_phien_preview: str
+    ngay_xac_nhan: datetime | None = None
+    thoi_gian_xu_ly_giay: float
+    thong_ke: ThongKeSuperstore
+    thong_bao: str

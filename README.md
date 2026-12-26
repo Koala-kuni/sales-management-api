@@ -2,7 +2,7 @@
 
 Đồ án môn **Kỹ thuật lập trình Python (IE221)** – xây dựng hệ thống backend RESTful API phục vụ quản lý bán hàng, tồn kho, nhật ký biến động kho, nhập liệu Excel theo lô và xuất báo cáo Excel đa trang.
 
-> Phạm vi hiện tại tập trung hoàn toàn vào **Backend RESTful API** (chưa triển khai giao diện Frontend).
+> Hệ thống gồm **Backend RESTful API (59 endpoint)**, **giao diện web Mây POS** và **kiến trúc 2 database PostgreSQL Local độc lập** (Demo cổng `8000` & Superstore cổng `8001`) dùng chung một source code.
 
 ---
 
@@ -64,15 +64,19 @@ sales-management-api/
 │   ├── core/            # Cấu hình, bảo mật JWT/Argon2, ngoại lệ, múi giờ
 │   ├── dependencies/    # Dependency xác thực và phân quyền Admin/Staff
 │   ├── models/          # 10 model SQLAlchemy ORM
-│   ├── routers/         # 13 router FastAPI (57 endpoint)
+│   ├── routers/         # 13 router FastAPI (59 endpoint)
 │   ├── schemas/         # Schema Pydantic request/response
-│   ├── services/        # Tầng xử lý nghiệp vụ và xuất/nhập Excel
+│   ├── services/        # Tầng xử lý nghiệp vụ và xuất/nhập Excel (gồm Import Superstore)
 │   ├── database.py      # Engine, SessionLocal, khởi tạo bảng
-│   └── main.py          # Điểm khởi chạy ứng dụng FastAPI
+│   └── main.py          # Điểm khởi chạy ứng dụng FastAPI + phục vụ Mây POS
+├── frontend/            # Giao diện web Mây POS (HTML/CSS/ES Modules)
 ├── scripts/
 │   ├── migrate.py       # Nâng cấp cấu trúc CSDL an toàn (không mất dữ liệu)
+│   ├── init_superstore_db.py # Khởi tạo 10 bảng + 1 Admin tối thiểu cho DB Superstore
+│   ├── run_demo.sh/.py  # Chạy môi trường Demo trên cổng 8000 (.env)
+│   ├── run_superstore.sh/.py # Chạy môi trường Superstore trên cổng 8001 (.env.superstore)
 │   ├── seed_demo.py     # Nạp dữ liệu demo kịch bản tổng tồn 41
-│   ├── seed_superstore.py # Nạp toàn bộ bộ dữ liệu Superstore
+│   ├── seed_superstore.py # Nạp toàn bộ bộ dữ liệu Superstore (tái sử dụng parser chung)
 │   └── generate_samples.py # Tạo lại bộ file Excel mẫu import và báo cáo
 ├── data/
 │   ├── Dataset_Superstore.xlsx
@@ -83,11 +87,13 @@ sales-management-api/
 │   └── Sales_Management_API.postman_collection.json
 ├── tests/               # Bộ kiểm thử pytest phân theo nghiệp vụ
 ├── docs/
-│   ├── API.md           # Tài liệu chi tiết 57 endpoint
+│   ├── API.md           # Tài liệu chi tiết 59 endpoint
+│   ├── SUPERSTORE_IMPORT.md # Hướng dẫn 2 môi trường Demo/Superstore & Import trên Web
 │   └── TESTING.md       # Hướng dẫn kiểm thử pytest và Postman
 ├── .env.example
 ├── .env.local.example
 ├── .env.neon.example
+├── .env.superstore.example
 ├── requirements.txt
 └── README.md
 ```
@@ -229,6 +235,48 @@ TV2_TEST_PG_SOCKET=/path/to/pg_socket python -m pytest -v
 
 ## 10. Tài liệu liên quan
 
-- [Tài liệu API chi tiết (57 endpoint)](docs/API.md)
+- [Tài liệu API chi tiết (59 endpoint)](docs/API.md)
+- [Hướng dẫn 2 môi trường Demo/Superstore & Import Dataset Superstore trên Web](docs/SUPERSTORE_IMPORT.md)
 - [Hướng dẫn kiểm thử pytest, đồng thời & Postman](docs/TESTING.md)
 - Bộ Postman Collection tổng hợp: `postman/Sales_Management_API.postman_collection.json`
+
+## 11. Chạy đồng thời hai môi trường Demo (8000) và Superstore (8001)
+
+Hệ thống hỗ trợ chạy song song hai môi trường PostgreSQL Local độc lập trên cùng một mã nguồn:
+
+- **Môi trường Demo (cổng 8000, file `.env`, DB `sales_management_demo`):**
+  ```bash
+  ./scripts/run_demo.sh
+  # hoặc: .venv/bin/python -m scripts.run_demo
+  ```
+- **Môi trường Superstore (cổng 8001, file `.env.superstore`, DB `sales_management_superstore`):**
+  ```bash
+  # Khởi tạo 10 bảng + 1 Admin tối thiểu (chỉ cần chạy lần đầu, an toàn khi chạy lại)
+  .venv/bin/python -m scripts.init_superstore_db
+  # Khởi chạy server cổng 8001
+  ./scripts/run_superstore.sh
+  # hoặc: .venv/bin/python -m scripts.run_superstore
+  ```
+
+Truy cập `http://127.0.0.1:8001/`, đăng nhập `admin_01` / `Admin@123`, vào **Nhập Excel -> Import Dataset Superstore** để tải lên `data/Dataset_Superstore.xlsx`, xem trước thống kê trực tiếp và xác nhận nhập dữ liệu. Xem hướng dẫn đầy đủ tại [docs/SUPERSTORE_IMPORT.md](docs/SUPERSTORE_IMPORT.md).
+
+## Giao diện Mây POS
+
+Chạy trong thư mục chứa `app/` và `frontend/` với môi trường Python đã kích hoạt.
+Dùng cấu hình PostgreSQL local ở mục 7. Nếu đã có dữ liệu, giữ nguyên `.env` và không nạp lại dữ liệu.
+
+```bash
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Mở [Mây POS](http://127.0.0.1:8000/) hoặc [Swagger](http://127.0.0.1:8000/docs).
+FastAPI phục vụ cả giao diện và API trên cùng cổng. Không cần Node.js hay tên miền.
+Trình duyệt lưu token trong phiên của tab. Giỏ hàng chỉ lưu trong bộ nhớ, tải lại trang sẽ xóa giỏ.
+
+- Admin vào Tổng quan. Staff vào Bán hàng và chỉ thấy các chức năng dành cho nhân viên.
+- Tại quầy, dùng F3 tìm sản phẩm và F4 tìm khách theo tên, mã hoặc điện thoại. Để trống ô tìm kiếm để chọn Khách lẻ. Đơn khách lẻ gửi `ma_kh: null`.
+- Nút Tạo đơn hàng ghi đơn và trừ tồn kho ngay trên CSDL mà backend đang dùng.
+- Khi nhập Excel, chọn loại lô rồi tải mẫu, xem trước và kiểm tra các dòng trước khi xác nhận. Báo cáo có thể tải về dạng Excel.
+- Để chạy lại với dữ liệu mới, dùng một database demo riêng. Không dùng lệnh reset trên database đang làm việc.
+
+Giao diện dùng các biểu tượng Lucide được đóng gói tại `frontend/icons.svg`. Xem `frontend/LUCIDE-LICENSE.txt`.

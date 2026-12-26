@@ -10,7 +10,7 @@ Bộ kiểm thử được tổ chức theo chức năng nghiệp vụ trong th�
 
 - **Unit & API test (SQLite độc lập):** Chạy nhanh mọi luồng nghiệp vụ, xác thực, phân quyền, kiểm tra dữ liệu, import/export Excel và kịch bản tổng tồn 41.
 - **Integration & Concurrency test (PostgreSQL local độc lập):** Kiểm chứng đầy đủ `SELECT ... FOR UPDATE`, tranh chấp đồng thời giữa mua/hủy/nhập/preview/confirm, múi giờ session PostgreSQL, CHECK constraint và chuỗi CLI script.
-- **Postman Collection tổng hợp:** `postman/Sales_Management_API.postman_collection.json` bao phủ 100% (57/57) endpoint nghiệp vụ kèm kịch bản **DEMO – Tổng tồn 41 (21 bước)**.
+- **Postman Collection tổng hợp:** `postman/Sales_Management_API.postman_collection.json` bao phủ 100% (59/59) endpoint nghiệp vụ kèm kịch bản **DEMO – Tổng tồn 41 (21 bước)** ở Folder 15 và kịch bản **Import Superstore** độc lập ở Folder 16.
 
 ---
 
@@ -32,7 +32,7 @@ python -m pytest -v
 python -m pytest tests/test_auth.py -v
 python -m pytest tests/test_kho.py -v
 python -m pytest tests/test_don_hang.py -v
-python -m pytest tests/test_import_excel.py -v
+python -m pytest tests/test_import_excel.py tests/test_superstore_import.py -v
 python -m pytest tests/test_bao_cao.py tests/test_export_excel.py -v
 python -m pytest tests/test_migration.py -v
 python -m pytest tests/test_integration.py tests/test_postman.py -v
@@ -79,7 +79,7 @@ Collection sử dụng **Collection Variables** (không cần file Environment r
 - `adminUsername` / `adminPassword`: `admin_01` / `Admin@123`
 - `staffUsername` / `staffPassword`: `staff_01` / `Staff@123`
 - `adminToken`, `staffToken`: để trống mặc định, tự động cập nhật sau khi chạy request đăng nhập.
-- Biến tách riêng cho Import SP (`maLoSanPham`, `maBamSanPham`, `maPhienSanPham`), Import Nhập kho (`maLoNhapKho`, `maBamNhapKho`, `maPhienNhapKho`) và kịch bản DEMO (`demoMaLoNhapKho`, `demoMaBamNhapKho`, `demoMaPhienNhapKho`, `demoMaDonHang01`, `demoMaDonHang02`).
+- Biến tách riêng cho Import SP (`maLoSanPham`, `maBamSanPham`, `maPhienSanPham`), Import Nhập kho (`maLoNhapKho`, `maBamNhapKho`, `maPhienNhapKho`), kịch bản DEMO (`demoMaLoNhapKho`, `demoMaBamNhapKho`, `demoMaPhienNhapKho`, `demoMaDonHang01`, `demoMaDonHang02`) và môi trường Superstore (`superstoreBaseUrl = http://127.0.0.1:8001`, `superstoreAdminToken`, `superstoreStaffToken`, `superstoreMaLo`, `superstoreMaBam`, `superstoreMaPhien`).
 
 ### 3.3. Bộ file Excel mẫu trong `data/samples/import/`
 
@@ -115,6 +115,17 @@ Chạy tuần tự 21 bước trong folder `15. DEMO – Tổng tồn 41` trên 
 | 19 | Báo cáo kho JSON | `GET /api/reports/inventory` | `24 + 17 = 41` (tổng tồn cuối = **41**) |
 | 20 | Xuất Excel báo cáo kho (3 sheet) | `GET /api/reports/export/inventory` | File `.xlsx` khớp tổng tồn cuối = **41** |
 | 21 | Xuất Excel báo cáo kinh doanh (4 sheet) | `GET /api/reports/export/business` | File `.xlsx` khớp doanh thu = **900.000 VNĐ** |
+
+---
+
+## 4.1. Kịch bản Import Superstore trên Postman (Folder `16. Import Superstore`)
+
+Chạy trên server Superstore (`http://127.0.0.1:8001`, database `sales_management_superstore` sạch mới khởi tạo qua `python -m scripts.init_superstore_db`):
+
+1. `01–02`: Health Check xác nhận `environment = "superstore"` và đăng nhập `admin_01` lấy `superstoreAdminToken`.
+2. `03–04`: Kiểm tra Demo (`8000`) chặn Import Superstore (`403`) và file thiếu 6 sheet bị báo lỗi (`422`).
+3. `05–07`: Preview `data/Dataset_Superstore.xlsx` (kiểm tra đúng 1.862 SP, 793 KH, 5.009 đơn, tổng tồn 487.913, doanh thu 59.727.222.326 VNĐ), Confirm nạp toàn bộ + 1.862 `TON_DAU`, và xác nhận lại bị chặn `409`.
+4. `08–17`: Đăng nhập Staff sau import, kiểm tra Staff bị chặn `403`, kiểm tra Sản phẩm/Khách hàng/Đơn hàng/Doanh thu/Tồn đầu, xác nhận hủy đơn lịch sử `CA-2011-100006` bị chặn `409`, và xuất Excel kinh doanh & kho.
 
 ---
 

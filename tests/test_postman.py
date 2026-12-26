@@ -39,8 +39,11 @@ def test_cau_truc_collection_va_bao_phu_100_phan_tram_api():
     cac_bien = {v["key"]: v["value"] for v in pm_data["variable"]}
     assert {
         "baseUrl",
+        "superstoreBaseUrl",
         "adminToken",
         "staffToken",
+        "superstoreAdminToken",
+        "superstoreStaffToken",
         "adminUsername",
         "adminPassword",
         "staffUsername",
@@ -56,11 +59,19 @@ def test_cau_truc_collection_va_bao_phu_100_phan_tram_api():
         "demoMaPhienNhapKho",
         "demoMaDonHang01",
         "demoMaDonHang02",
+        "superstoreMaLo",
+        "superstoreMaBam",
+        "superstoreMaPhien",
     } <= cac_bien.keys()
     # Token mặc định phải để trống
-    assert cac_bien["adminToken"] == "" and cac_bien["staffToken"] == ""
+    assert (
+        cac_bien["adminToken"] == ""
+        and cac_bien["staffToken"] == ""
+        and cac_bien["superstoreAdminToken"] == ""
+        and cac_bien["superstoreStaffToken"] == ""
+    )
 
-    # Thu thập toàn bộ 57 endpoint nghiệp vụ từ OpenAPI thực tế
+    # Thu thập toàn bộ 59 endpoint nghiệp vụ từ OpenAPI thực tế
     schema = fastapi_app.openapi()
     api_eps = {
         (m.upper(), path)
@@ -68,21 +79,26 @@ def test_cau_truc_collection_va_bao_phu_100_phan_tram_api():
         for m in methods
         if m.lower() in ("get", "post", "put", "patch", "delete")
     }
+    assert len(api_eps) == 59
 
     all_reqs = _duyet_requests(pm_data["item"])
     covered = set()
     for muc in all_reqs:
         req = muc["request"]
         url_raw = req["url"] if isinstance(req["url"], str) else req["url"]["raw"]
-        path = url_raw.replace("{{baseUrl}}", "").split("?", 1)[0]
+        path = (
+            url_raw.replace("{{superstoreBaseUrl}}", "")
+            .replace("{{baseUrl}}", "")
+            .split("?", 1)[0]
+        )
         method = req["method"].upper()
         for m, tmpl in api_eps:
             if m == method and re.match("^" + re.sub(r"\{[^}]+\}", "[^/]+", tmpl) + "$", path):
                 covered.add((m, tmpl))
-        # Mọi file Excel tham chiếu trong formdata phải tồn tại thực tế dưới data/samples/import/
+        # Mọi file Excel tham chiếu trong formdata phải tồn tại thực tế dưới data/
         for field in req.get("body", {}).get("formdata", []):
             if field.get("type") == "file":
-                assert field["src"].startswith("data/samples/import/")
+                assert field["src"].startswith("data/samples/import/") or field["src"] == "data/Dataset_Superstore.xlsx"
                 assert (THU_MUC_GOC / field["src"]).is_file(), f"Thiếu file {field['src']}"
 
     assert api_eps - covered == set(), f"Thiếu endpoint trong Postman: {sorted(api_eps - covered)}"

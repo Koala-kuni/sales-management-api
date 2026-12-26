@@ -17,10 +17,11 @@ if TYPE_CHECKING:
 
 
 class LoaiImportExcel(str, Enum):
-    """Hai loại mẫu nhập dữ liệu Excel tách biệt nghiệp vụ."""
+    """Ba loại mẫu nhập dữ liệu Excel tách biệt nghiệp vụ."""
 
     TAO_SAN_PHAM = "TAO_SAN_PHAM"
     NHAP_THEM_HANG = "NHAP_THEM_HANG"
+    SUPERSTORE = "SUPERSTORE"
 
 
 class TrangThaiLoImport(str, Enum):
@@ -38,7 +39,7 @@ class LoImport(Base):
     __table_args__ = (
         CheckConstraint("length(trim(ma_lo)) > 0", name="chk_lo_import_ma_lo"),
         CheckConstraint(
-            "loai_import IN ('TAO_SAN_PHAM', 'NHAP_THEM_HANG')",
+            "loai_import IN ('TAO_SAN_PHAM', 'NHAP_THEM_HANG', 'SUPERSTORE')",
             name="chk_lo_import_loai",
         ),
         CheckConstraint(

@@ -13,6 +13,7 @@ from tests.helpers.database import (
     SOCKET_PG,
     api,
     khoi_tao_du_lieu_co_ban,
+    tao_admin_engine_pg,
     tao_engine_pg_schema,
     tao_sqlite_thu_nghiem,
     tao_url_pg_schema,
@@ -21,13 +22,10 @@ from tests.helpers.database import (
 
 @pytest.fixture
 def client():
-    """Mặc định chạy SQLite trong RAM; khi có biến socket PostgreSQL sẽ dùng schema riêng từng ca."""
+    """Mặc định chạy SQLite trong RAM; khi có biến PostgreSQL thử nghiệm sẽ dùng schema riêng từng ca."""
     if SOCKET_PG:
         ten_schema = "test_" + uuid4().hex
-        engine = create_engine(
-            "postgresql+psycopg://tv2@/postgres",
-            connect_args={"host": SOCKET_PG, "options": "-csearch_path=" + ten_schema},
-        )
+        engine = tao_engine_pg_schema(ten_schema)
         with engine.begin() as ket_noi:
             ket_noi.execute(CreateSchema(ten_schema))
     else:
@@ -49,10 +47,7 @@ def pg_schema_factory():
     if not SOCKET_PG:
         pytest.skip("Cần PostgreSQL cục bộ (TV2_TEST_PG_SOCKET) để kiểm thử trên PostgreSQL")
 
-    admin_engine = create_engine(
-        "postgresql+psycopg://tv2@/postgres",
-        connect_args={"host": SOCKET_PG},
-    )
+    admin_engine = tao_admin_engine_pg()
     ds_schema: list[str] = []
     ds_engine = []
 
