@@ -239,3 +239,57 @@ def test_hang_duoi_nguong_theo_ton_cuoi_ky_json_va_excel(client):
         assert db.get(SanPham, "SP_B").ton_kho == 5
         assert db.get(SanPham, "SP_C").ton_kho == 17
         assert db.get(SanPham, "SP_D").ton_kho == 33
+
+
+def test_tong_don_hang_theo_loai_khong_dem_trung_trong_excel(client):
+    """Đơn hàng gồm sản phẩm thuộc 2 loại không bị cộng trùng ở dòng TỔNG CỘNG sheet Tổng quan."""
+    from app.models import LoaiSP
+
+    admin = dang_nhap(client, "admin")
+    with SessionLocal() as db:
+        loai_2 = LoaiSP(ma_loai_sp="LSP_EXCEL_2", ten_loai_sp="Loại thứ hai")
+        sp_2 = SanPham(
+            ma_sp="SP-EX-2",
+            ten_sp="Sản phẩm loại 2",
+            ma_loai_sp="LSP_EXCEL_2",
+            ma_ncc="REF21",
+            don_gia=Decimal("100000"),
+            ton_kho=10,
+        )
+        db.add_all([loai_2, sp_2])
+        db.flush()
+
+        # 1 đơn hàng chứa cả SP21 (REF21) và SP-EX-2 (LSP_EXCEL_2)
+        dh = DonHang(
+            ma_dh="DH-MULTI-CAT",
+            ngay_dh=datetime(2026, 4, 10, 8, 0, tzinfo=timezone.utc),
+            thanh_tien=Decimal("150000"),
+            ma_nv="NVSTAFF",
+            trang_thai="COMPLETED",
+        )
+        dh.chi_tiet = [
+            ChiTietDonHang(ma_sp="SP21", so_luong=1, don_gia=Decimal("50000")),
+            ChiTietDonHang(ma_sp="SP-EX-2", so_luong=1, don_gia=Decimal("100000")),
+        ]
+        db.add(dh)
+        db.commit()
+
+    r_xlsx = client.get(
+        "/api/reports/export/business",
+        headers=admin,
+        params={"tu_ngay": "2026-04-01", "den_ngay": "2026-04-30"},
+    )
+    assert r_xlsx.status_code == 200
+    wb = openpyxl.load_workbook(io.BytesIO(r_xlsx.content), data_only=True)
+    ws_tq = wb["Tổng quan"]
+
+    # KPI tổng quan: 1 đơn hoàn thành
+    assert ws_tq["B7"].value == 1
+    # Tìm dòng TỔNG CỘNG của bảng phân bổ loại SP -> cột 3 (Số đơn hàng) phải là 1, không phải 2
+    dong_tong = next(
+        r for r in range(10, ws_tq.max_row + 1) if ws_tq.cell(row=r, column=1).value == "TỔNG CỘNG"
+    )
+    assert ws_tq.cell(row=dong_tong, column=3).value == 1
+    assert ws_tq.cell(row=dong_tong, column=4).value == 2
+    assert ws_tq.cell(row=dong_tong, column=5).value == 150000
+

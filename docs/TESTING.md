@@ -138,4 +138,4 @@ python -m scripts.seed_demo --reset
 - **`ModuleNotFoundError: No module named 'app'`**: Chạy lệnh từ thư mục gốc `sales-management-api/` bằng cú pháp module (`python -m app.database`, `python -m scripts.migrate`).
 - **Postman báo không tìm thấy file `.xlsx`**: Chưa đặt **Working Directory** của Postman về thư mục gốc `sales-management-api/`, hoặc có thể chọn trực tiếp file trong `data/samples/import/` ở tab **Body -> form-data**.
 - **Lỗi `409` khi Confirm lô import**: Tồn kho đã thay đổi sau khi preview hoặc đang gửi `ma_phien_preview` cũ -> chạy lại bước Preview để lấy phiên mới nhất.
-- **Lỗi `409` khi xuất báo cáo kho cho ngày quá khứ**: Ngày yêu cầu sớm hơn mốc có dữ liệu lịch sử kho đáng tin cậy -> chọn `tu_ngay` từ mốc sớm nhất được API thông báo.
+- **Lỗi `400` khi xuất báo cáo kho cho ngày quá khứ (hoặc `409` khi thiếu hoàn toàn lịch sử tồn đầu):** Ngày yêu cầu sớm hơn mốc có dữ liệu lịch sử kho đáng tin cậy -> chọn `tu_ngay` từ mốc sớm nhất được API thông báo (hoặc gọi `POST /api/inventory/init-opening-stock` nếu thiếu tồn đầu).

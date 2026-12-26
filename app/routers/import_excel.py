@@ -15,7 +15,10 @@ from app.schemas.import_excel import (
     XacNhanImportYeuCau,
     XemTruocImportPhanHoi,
 )
-from app.services.import_excel import DichVuImportExcel
+from app.services.import_excel import (
+    KICH_THUOC_FILE_TOI_DA_BYTES,
+    DichVuImportExcel,
+)
 
 router = APIRouter(
     prefix="/api/imports",
@@ -75,7 +78,7 @@ async def xem_truoc_import_san_pham(
     db: Session = Depends(get_db),
 ) -> XemTruocImportPhanHoi:
     """Kiểm tra toàn bộ dữ liệu sản phẩm mới mà chưa làm thay đổi bảng san_pham hay lich_su_kho."""
-    noi_dung = await file.read()
+    noi_dung = await file.read(KICH_THUOC_FILE_TOI_DA_BYTES + 1)
     return DichVuImportExcel(db, tai_khoan).xem_truoc_file(
         loai_import=LoaiImportExcel.TAO_SAN_PHAM,
         ten_file=file.filename or "",
@@ -104,7 +107,7 @@ async def xem_truoc_import_nhap_kho(
     db: Session = Depends(get_db),
 ) -> XemTruocImportPhanHoi:
     """Kiểm tra mã sản phẩm và số lượng nhập thêm mà chưa cộng vào tồn kho."""
-    noi_dung = await file.read()
+    noi_dung = await file.read(KICH_THUOC_FILE_TOI_DA_BYTES + 1)
     return DichVuImportExcel(db, tai_khoan).xem_truoc_file(
         loai_import=LoaiImportExcel.NHAP_THEM_HANG,
         ten_file=file.filename or "",
