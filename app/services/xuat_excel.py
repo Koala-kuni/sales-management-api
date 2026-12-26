@@ -282,7 +282,8 @@ class DichVuXuatBaoCaoExcel:
             dong_tong=[
                 "TỔNG CỘNG",
                 f"{len(theo_loai_sp)} loại sản phẩm",
-                sum(x.so_don_hang for x in theo_loai_sp),
+                # Dùng tổng số đơn COMPLETED duy nhất (một đơn có thể gồm nhiều loại SP)
+                doanh_thu.so_don_hoan_thanh,
                 sum(x.tong_so_luong_ban for x in theo_loai_sp),
                 sum(x.tong_doanh_thu for x in theo_loai_sp),
             ],
@@ -405,7 +406,7 @@ class DichVuXuatBaoCaoExcel:
 
         bo_dem = io.BytesIO()
         wb.save(bo_dem)
-        hau_to_ngay = thoi_diem_xuat.strftime("%Y%m%d")
+        hau_to_ngay = chuyen_sang_gio_nghiep_vu(thoi_diem_xuat).strftime("%Y%m%d")
         return f"bao_cao_kinh_doanh_{hau_to_ngay}.xlsx", bo_dem.getvalue()
 
     def xuat_bao_cao_kho(
@@ -497,7 +498,7 @@ class DichVuXuatBaoCaoExcel:
             cac_cot=[
                 ("STT", "center", _FMT_SO_LUONG),
                 ("Mã LS", "center", _FMT_SO_LUONG),
-                ("Thời gian (GMT+7)", "center", None),
+                (f"Thời gian ({lay_ten_mui_gio_nghiep_vu()})", "center", None),
                 ("Mã SP", "center", None),
                 ("Tên sản phẩm", "left", None),
                 ("Loại giao dịch", "left", None),
@@ -595,5 +596,5 @@ class DichVuXuatBaoCaoExcel:
 
         bo_dem = io.BytesIO()
         wb.save(bo_dem)
-        hau_to_ngay = thoi_diem_xuat.strftime("%Y%m%d")
+        hau_to_ngay = chuyen_sang_gio_nghiep_vu(thoi_diem_xuat).strftime("%Y%m%d")
         return f"bao_cao_kho_{hau_to_ngay}.xlsx", bo_dem.getvalue()
