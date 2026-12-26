@@ -12,6 +12,7 @@ from app.database import Base
 
 if TYPE_CHECKING:
     from app.models.ctdh import ChiTietDonHang
+    from app.models.lich_su_kho import LichSuKho
     from app.models.loai_sp import LoaiSP
     from app.models.nha_cung_cap import NhaCungCap
 
@@ -44,6 +45,9 @@ class SanPham(Base):
     loai_sp: Mapped[LoaiSP] = relationship(back_populates="danh_sach_san_pham")
     nha_cung_cap: Mapped[NhaCungCap] = relationship(back_populates="danh_sach_san_pham")
     chi_tiet_don_hang: Mapped[list[ChiTietDonHang]] = relationship(
+        back_populates="san_pham", passive_deletes="all"
+    )
+    lich_su_kho: Mapped[list[LichSuKho]] = relationship(
         back_populates="san_pham", passive_deletes="all"
     )
 

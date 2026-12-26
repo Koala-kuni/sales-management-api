@@ -1,240 +1,234 @@
-# Hệ thống API Quản lý Bán hàng và Tồn kho (IE221)
+# Hệ thống RESTful API Quản lý Bán hàng và Tồn kho (IE221)
 
-RESTful Web API quản lý bán hàng, tồn kho, nhân sự và báo cáo doanh thu xây dựng bằng **Python 3.12**, **FastAPI**, **SQLAlchemy 2.x** và **PostgreSQL (Neon)** theo kiến trúc **MVC**, lập trình hướng đối tượng (**OOP**, kế thừa lớp trừu tượng `DichVuCoSo`), xác thực **JWT**, băm mật khẩu **Argon2** và phân quyền **RBAC (`ADMIN` / `STAFF`)**.
+Đồ án môn **Kỹ thuật lập trình Python (IE221)** – xây dựng hệ thống backend RESTful API phục vụ quản lý bán hàng, tồn kho, nhật ký biến động kho, nhập liệu Excel theo lô và xuất báo cáo Excel đa trang.
+
+> Phạm vi hiện tại tập trung hoàn toàn vào **Backend RESTful API** (chưa triển khai giao diện Frontend).
 
 ---
 
-## 1. Cấu trúc thư mục (MVC)
+## 1. Giới thiệu bài toán và mục tiêu hệ thống
+
+Các cửa hàng bán lẻ thường gặp sai lệch giữa số lượng hàng bán, tồn kho thực tế và số liệu báo cáo khi thao tác thủ công. Hệ thống được thiết kế nhằm:
+
+- Quản lý tập trung nhân viên, tài khoản, khách hàng, loại sản phẩm, nhà cung cấp, sản phẩm và đơn bán hàng.
+- Kiểm soát chặt chẽ tồn kho theo nguyên tắc giao dịch nguyên tử (transaction), khóa dòng (`SELECT ... FOR UPDATE`) và ghi nhận nhật ký biến động bất biến (`lich_su_kho`).
+- Hỗ trợ nhập sản phẩm mới và nhập thêm hàng từ file Excel (`.xlsx`) theo quy trình 2 bước **Preview -> Confirm** có mã phiên chống xác nhận nhầm.
+- Xuất trực tiếp báo cáo kinh doanh (4 sheet) và báo cáo kho Xuất – Nhập – Tồn (3 sheet) định dạng `.xlsx`.
+
+---
+
+## 2. Các chức năng chính
+
+1. **Xác thực & Quản lý tài khoản**: Đăng nhập JWT Bearer Token, xem thông tin bản thân, đăng ký tài khoản cho nhân viên, phân quyền `ADMIN`/`STAFF`, khóa/mở khóa, đặt lại mật khẩu.
+2. **Quản lý danh mục & đối tượng**: CRUD nhân viên (xóa mềm), khách hàng, loại sản phẩm, nhà cung cấp và sản phẩm (không cho sửa tồn kho trực tiếp qua API cập nhật sản phẩm).
+3. **Bán hàng & Hủy đơn**: Lập đơn hàng chốt đơn giá tại thời điểm bán, tự động trừ tồn kho; hủy đơn hoàn kho kèm kiểm tra lịch sử `BAN_HANG` và chống hoàn kho 2 lần.
+4. **Nhật ký biến động tồn kho & Kiểm kê**: Ghi nhận `TON_DAU`, `NHAP_THU_CONG`, `NHAP_EXCEL`, `BAN_HANG`, `HOAN_HUY_DON`, `DIEU_CHINH`; tra cứu lịch sử và thẻ kho sản phẩm.
+5. **Nhập dữ liệu Excel theo lô**: Tải file mẫu, kiểm tra lỗi chi tiết theo dòng/cột, xem trước không thay đổi dữ liệu, xác nhận theo `ma_bam_file` + `ma_phien_preview`, rollback toàn bộ lô khi có lỗi.
+6. **Báo cáo JSON & Xuất báo cáo Excel**: Doanh thu, sản phẩm bán chạy, hiệu suất nhân viên, doanh thu theo loại sản phẩm, tồn kho thấp, Xuất – Nhập – Tồn (áp dụng múi giờ nghiệp vụ `Asia/Ho_Chi_Minh`) và xuất file `.xlsx`.
+
+---
+
+## 3. Phân quyền Admin và Staff
+
+| Nhóm chức năng | ADMIN | STAFF |
+|---|:---:|:---:|
+| Kiểm tra hệ thống (`/api/health`), Đăng nhập, Xem thông tin cá nhân | Có | Có |
+| Quản lý tài khoản, nhân viên | Toàn quyền | Không |
+| Quản lý khách hàng | Toàn quyền | Xem / Thêm / Sửa |
+| Loại sản phẩm, Nhà cung cấp, Sản phẩm | Toàn quyền | Chỉ xem & tìm kiếm |
+| Lập đơn hàng & xem đơn hàng | Toàn bộ đơn | Tạo đơn & xem đơn của chính mình |
+| Hủy đơn hàng, Nhập kho, Kiểm kê, Nhật ký kho, Import Excel, Báo cáo & Xuất Excel | Toàn quyền | Không |
+
+---
+
+## 4. Công nghệ sử dụng và kiến trúc phân lớp
+
+- **Ngôn ngữ & Framework**: Python 3.12, FastAPI, Uvicorn, Pydantic v2.
+- **Cơ sở dữ liệu & ORM**: PostgreSQL (Local và Neon Cloud), SQLAlchemy 2.x, `psycopg` v3 (SQLite chỉ dùng cho unit test độc lập).
+- **Bảo mật & Tiện ích**: `PyJWT`, `pwdlib` (Argon2), `openpyxl`, `python-dotenv`, `pytest`.
+
+Hệ thống áp dụng **kiến trúc phân lớp 3 tầng**:
+
+- `routers/` -> Tiếp nhận HTTP request, xác thực JWT, phân quyền và gọi tầng nghiệp vụ.
+- `schemas/` -> Kiểm tra dữ liệu đầu vào/đầu ra bằng Pydantic.
+- `services/` -> Chứa toàn bộ nghiệp vụ, quản lý transaction, khóa dòng và rollback.
+- `models/` -> Ánh xạ 10 bảng cơ sở dữ liệu bằng SQLAlchemy ORM (`tai_khoan`, `nhan_vien`, `khach_hang`, `loai_sp`, `nha_cung_cap`, `san_pham`, `don_hang`, `ctdh`, `lo_import`, `lich_su_kho`).
+
+---
+
+## 5. Cấu trúc thư mục
 
 ```text
 sales-management-api/
 ├── app/
-│   ├── core/               # Cấu hình (.env), bảo mật JWT/Argon2, Custom Exception
-│   ├── dependencies/       # Dependency xác thực JWT & phân quyền RBAC
-│   ├── models/             # Lớp Model ORM ánh xạ 8 bảng PostgreSQL
-│   ├── schemas/            # Lớp View (Pydantic) kiểm tra đầu vào & định dạng JSON
-│   ├── services/           # Lớp nghiệp vụ OOP kế thừa DichVuCoSo (ABC)
-│   ├── routers/            # Lớp Controller định nghĩa RESTful API endpoints
-│   ├── database.py         # Kết nối PostgreSQL (Neon) & khởi tạo bảng
-│   └── main.py             # Khởi chạy FastAPI & exception handler tập trung
-├── docs/                   # Tài liệu mô tả chi tiết các phân hệ TV2
-├── postman/                # Bộ kiểm thử Postman Collection (TV1, TV2, Reports)
-├── tests/                  # Bộ kiểm thử tự động pytest (SQLite RAM / PostgreSQL)
-├── seed.py                 # Script tạo dữ liệu mẫu tối thiểu (dự phòng)
-├── seed_superstore.py      # Script nạp full dữ liệu Dataset_Superstore.xlsx (VNĐ)
-├── requirements.txt        # Danh sách thư viện Python
-└── .env.example            # Mẫu biến môi trường
+│   ├── core/            # Cấu hình, bảo mật JWT/Argon2, ngoại lệ, múi giờ
+│   ├── dependencies/    # Dependency xác thực và phân quyền Admin/Staff
+│   ├── models/          # 10 model SQLAlchemy ORM
+│   ├── routers/         # 13 router FastAPI (57 endpoint)
+│   ├── schemas/         # Schema Pydantic request/response
+│   ├── services/        # Tầng xử lý nghiệp vụ và xuất/nhập Excel
+│   ├── database.py      # Engine, SessionLocal, khởi tạo bảng
+│   └── main.py          # Điểm khởi chạy ứng dụng FastAPI
+├── scripts/
+│   ├── migrate.py       # Nâng cấp cấu trúc CSDL an toàn (không mất dữ liệu)
+│   ├── seed_demo.py     # Nạp dữ liệu demo kịch bản tổng tồn 41
+│   ├── seed_superstore.py # Nạp toàn bộ bộ dữ liệu Superstore
+│   └── generate_samples.py # Tạo lại bộ file Excel mẫu import và báo cáo
+├── data/
+│   ├── Dataset_Superstore.xlsx
+│   └── samples/
+│       ├── import/      # 5 file Excel mẫu hợp lệ và lỗi
+│       └── reports/     # 2 file báo cáo Excel mẫu
+├── postman/
+│   └── Sales_Management_API.postman_collection.json
+├── tests/               # Bộ kiểm thử pytest phân theo nghiệp vụ
+├── docs/
+│   ├── API.md           # Tài liệu chi tiết 57 endpoint
+│   └── TESTING.md       # Hướng dẫn kiểm thử pytest và Postman
+├── .env.example
+├── .env.local.example
+├── .env.neon.example
+├── requirements.txt
+└── README.md
 ```
 
 ---
 
-## 2. Yêu cầu môi trường & Cài đặt
+## 6. Yêu cầu môi trường & Cài đặt
 
-* **Python 3.12+**
-* **Git**
-* Cơ sở dữ liệu **PostgreSQL** (mặc định triển khai trên **Neon**)
+- **Python 3.12+** và **PostgreSQL 14+** (khuyến nghị PostgreSQL 16 với mã hóa UTF-8).
+
+### Trên macOS / Linux
+
+```bash
+cd sales-management-api
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
 
 ### Trên Windows (PowerShell)
 
 ```powershell
-# 1. Tải mã nguồn
-git clone https://github.com/Koala-kuni/sales-management-api.git
 cd sales-management-api
-
-# 2. Tạo và kích hoạt môi trường ảo
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
-# 3. Cài đặt thư viện
 pip install -r requirements.txt
-
-# 4. Tạo file biến môi trường
-copy .env.example .env
-```
-
-### Trên macOS / Linux (Bash / Zsh)
-
-```bash
-# 1. Tải mã nguồn
-git clone https://github.com/Koala-kuni/sales-management-api.git
-cd sales-management-api
-
-# 2. Tạo và kích hoạt môi trường ảo
-python3.12 -m venv .venv
-source .venv/bin/activate
-
-# 3. Cài đặt thư viện
-pip install -r requirements.txt
-
-# 4. Tạo file biến môi trường
-cp .env.example .env
-```
-
-Mở file `.env` vừa tạo và điền đầy đủ thông tin:
-
-```env
-DATABASE_URL=postgresql+psycopg://<user>:<password>@<host>/<dbname>?sslmode=require
-JWT_SECRET_KEY=<chuoi_bi_mat_ngau_nhien>
-JWT_ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=60
 ```
 
 ---
 
-## 3. Khởi tạo CSDL, Nạp dữ liệu & Chạy Server
+## 7. Cấu hình `.env` (PostgreSQL Local & Neon)
 
-### Khởi tạo 8 bảng trên PostgreSQL (Neon)
+Một source code duy nhất dùng chung cho cả **PostgreSQL Local** và **PostgreSQL Neon** thông qua biến `DATABASE_URL`. Không đưa file `.env` thật vào Git.
+
+### Cấu hình PostgreSQL Local
 
 ```bash
+cp .env.local.example .env
+```
+
+Ví dụ nội dung `.env` cho máy cục bộ:
+
+```env
+DATABASE_URL=postgresql+psycopg://<user>:<password>@localhost:5432/sales_management_demo
+JWT_SECRET_KEY=<chuoi-bi-mat-toi-thieu-32-ky-tu>
+JWT_ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=60
+APP_TIMEZONE=Asia/Ho_Chi_Minh
+```
+
+### Cấu hình PostgreSQL Neon
+
+```bash
+cp .env.neon.example .env
+```
+
+Ví dụ `DATABASE_URL` kết nối trực tiếp (Direct Connection) tới Neon:
+
+```env
+DATABASE_URL=postgresql+psycopg://<user>:<password>@<neon-host>/<database>?sslmode=require
+```
+
+---
+
+## 8. Khởi tạo cơ sở dữ liệu, Migration và Nạp dữ liệu
+
+Chạy toàn bộ các lệnh từ thư mục gốc `sales-management-api/` (không cần cấu hình `PYTHONPATH`).
+
+### 8.1. Phân biệt 3 thao tác dữ liệu
+
+| Lệnh | Mục đích | Có xóa dữ liệu cũ không? |
+|---|---|---|
+| `python -m app.database` | Tạo đầy đủ 10 bảng cho database trống mới | Không |
+| `python -m scripts.migrate` | Nâng cấp database cũ (8 bảng hoặc 10 bảng cũ) lên chuẩn mới | **Không** (idempotent) |
+| `python -m scripts.seed_demo` | Nạp dữ liệu demo phục vụ kịch bản tổng tồn 41 | Không (chỉ xóa khi kèm `--reset` trên DB demo local) |
+| `python -m scripts.seed_superstore` | Nạp toàn bộ `data/Dataset_Superstore.xlsx` | **CÓ** (`TRUNCATE ... CASCADE`) |
+
+> **Cảnh báo an toàn:** Tuyệt đối **không** chạy `scripts.seed_superstore` hoặc `scripts.seed_demo --reset` trên cơ sở dữ liệu sản xuất / Neon đang có dữ liệu vận hành.
+
+### 8.2. Khởi tạo database mới và nạp dữ liệu demo (khuyến nghị khi trình diễn)
+
+```bash
+# 1. Tạo đủ 10 bảng
 python -m app.database
+
+# 2. Kiểm tra/đảm bảo đầy đủ cột và CHECK constraint
+python -m scripts.migrate
+
+# 3. Nạp dữ liệu demo (OFF-BI-10003350 tồn 10, TEC-AC-10003063 tồn 12, admin_01, staff_01, NV003, KH001, KH002)
+python -m scripts.seed_demo
 ```
 
-### Nạp dữ liệu thực tế từ `Dataset_Superstore.xlsx` (Khuyên dùng)
-
-Đặt file `Dataset_Superstore.xlsx` vào thư mục gốc dự án (hoặc truyền đường dẫn trực tiếp) rồi chạy:
+### 8.3. Nâng cấp database có sẵn (không mất dữ liệu)
 
 ```bash
-python seed_superstore.py
-# Hoặc truyền đường dẫn file:
-# python seed_superstore.py /duong/dan/Dataset_Superstore.xlsx
+# Xem trước DDL PostgreSQL (không kết nối CSDL)
+python -m scripts.migrate --print-sql
+
+# Nâng cấp cấu trúc và khởi tạo tồn đầu cho sản phẩm chưa có lịch sử
+python -m scripts.migrate --init-opening-stock
 ```
 
-Script tự động quy đổi doanh thu từ USD sang VNĐ (`× 26,000`), chuẩn hóa tên nhân viên có dấu tiếng Việt và nạp toàn bộ **17,695 bản ghi** vào 8 bảng:
-* `nhan_vien`: 13 | `tai_khoan`: 12 | `khach_hang`: 793 | `loai_sp`: 17
-* `nha_cung_cap`: 3 | `san_pham`: 1,862 | `don_hang`: 5,009 (`59,727,222,326` VNĐ) | `ctdh`: 9,986
+### 8.4. Nạp bộ dữ liệu Superstore (trên database thử nghiệm trống)
 
-*(Nếu không có file Excel, có thể chạy `python seed.py` để tạo nhanh dữ liệu tối thiểu cho tài khoản `admin_01`, `staff_01`.)*
+```bash
+python -m scripts.seed_superstore
+python -m scripts.migrate --init-opening-stock
+```
 
-### Khởi chạy máy chủ API
+### 8.5. Tái tạo bộ file Excel mẫu (tùy chọn)
+
+```bash
+python -m scripts.generate_samples
+```
+
+---
+
+## 9. Khởi chạy FastAPI & Kiểm tra nhanh
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-* **Swagger UI:** `http://127.0.0.1:8000/docs`
-* **Kiểm tra kết nối:** `GET http://127.0.0.1:8000/api/health` → trả về `200 OK` và `"database": "connected"`.
+- **Swagger UI (tài liệu tương tác):** `http://127.0.0.1:8000/docs`
+- **Health Check:** `GET http://127.0.0.1:8000/api/health`
+- **Tài khoản demo mặc định:** `admin_01` / `Admin@123` (ADMIN) và `staff_01` / `Staff@123` (STAFF).
 
----
-
-## 4. Tài khoản Demo (sau khi chạy `seed_superstore.py`)
-
-| Vai trò | Tên đăng nhập | Mật khẩu | Mã NV | Ghi chú |
-| :--- | :--- | :--- | :--- | :--- |
-| **`ADMIN`** | `admin_01` | `Admin@123` | `NV001` | Toàn quyền hệ thống & xem Báo cáo |
-| **`STAFF`** | `staff_01` → `staff_11` | `Staff@123` | `NV002`–`NV012` | Lập đơn, xem đơn của mình, quản lý khách hàng |
-| *(Chưa có TK)* | — | — | `NV013` | Dùng để kiểm thử `POST /api/auth/register` |
-
----
-
-## 5. Danh sách tổng hợp RESTful API URL
-
-### Hệ thống & Xác thực (`/api/health`, `/api/auth`)
-
-| Method | URL | Quyền | Mô tả |
-| :---: | :--- | :---: | :--- |
-| `GET` | `/api/health` | Công khai | Kiểm tra trạng thái API và kết nối PostgreSQL |
-| `POST` | `/api/auth/login` | Công khai | Đăng nhập lấy JWT Access Token |
-| `POST` | `/api/auth/register` | `ADMIN` | Cấp tài khoản đăng nhập mới cho nhân viên |
-| `GET` | `/api/auth/me` | `ADMIN`, `STAFF` | Xem thông tin tài khoản hiện đang đăng nhập |
-
-### Quản lý Nhân viên (`/api/employees`)
-
-| Method | URL | Quyền | Mô tả |
-| :---: | :--- | :---: | :--- |
-| `GET` | `/api/employees` | `ADMIN` | Tra cứu, lọc và phân trang danh sách nhân viên |
-| `GET` | `/api/employees/{ma_nv}` | `ADMIN` | Xem chi tiết hồ sơ nhân viên theo mã |
-| `POST` | `/api/employees` | `ADMIN` | Thêm mới nhân viên |
-| `PUT` | `/api/employees/{ma_nv}` | `ADMIN` | Cập nhật thông tin hoặc trạng thái làm việc |
-| `DELETE` | `/api/employees/{ma_nv}` | `ADMIN` | Cho nhân viên ngừng làm việc (xóa mềm) & khóa tài khoản liên kết |
-
-### Quản lý Tài khoản (`/api/accounts`)
-
-| Method | URL | Quyền | Mô tả |
-| :---: | :--- | :---: | :--- |
-| `GET` | `/api/accounts` | `ADMIN` | Danh sách tài khoản (lọc vai trò, trạng thái, từ khóa) |
-| `GET` | `/api/accounts/{ma_tk}` | `ADMIN` | Xem chi tiết tài khoản theo mã |
-| `PATCH` | `/api/accounts/{ma_tk}/role` | `ADMIN` | Thay đổi vai trò (`ADMIN` / `STAFF`) |
-| `PATCH` | `/api/accounts/{ma_tk}/status` | `ADMIN` | Khóa hoặc mở khóa tài khoản |
-| `PATCH` | `/api/accounts/{ma_tk}/reset-password` | `ADMIN` | Đặt lại mật khẩu mới (băm Argon2) |
-
-### Quản lý Khách hàng (`/api/customers`)
-
-| Method | URL | Quyền | Mô tả |
-| :---: | :--- | :---: | :--- |
-| `GET` | `/api/customers` | `ADMIN`, `STAFF` | Tra cứu và tìm kiếm khách hàng |
-| `GET` | `/api/customers/{ma_kh}` | `ADMIN`, `STAFF` | Xem chi tiết khách hàng theo mã |
-| `POST` | `/api/customers` | `ADMIN`, `STAFF` | Thêm mới khách hàng |
-| `PUT` | `/api/customers/{ma_kh}` | `ADMIN`, `STAFF` | Cập nhật thông tin khách hàng |
-| `DELETE` | `/api/customers/{ma_kh}` | `ADMIN` | Xóa khách hàng (chặn `409` nếu đã có đơn hàng) |
-
-### Quản lý Loại sản phẩm & Nhà cung cấp (`/api/categories`, `/api/suppliers`)
-
-| Method | URL | Quyền | Mô tả |
-| :---: | :--- | :---: | :--- |
-| `GET` | `/api/categories` | `ADMIN`, `STAFF` | Tra cứu danh sách loại sản phẩm |
-| `GET` | `/api/categories/{ma_loai_sp}` | `ADMIN`, `STAFF` | Xem chi tiết loại sản phẩm |
-| `POST` | `/api/categories` | `ADMIN` | Thêm mới loại sản phẩm (chống trùng tên chuẩn hóa) |
-| `PUT` | `/api/categories/{ma_loai_sp}` | `ADMIN` | Cập nhật thông tin loại sản phẩm |
-| `DELETE` | `/api/categories/{ma_loai_sp}` | `ADMIN` | Xóa loại sản phẩm chưa có sản phẩm liên kết |
-| `GET` | `/api/suppliers` | `ADMIN`, `STAFF` | Tra cứu danh sách nhà cung cấp |
-| `GET` | `/api/suppliers/{ma_ncc}` | `ADMIN`, `STAFF` | Xem chi tiết nhà cung cấp |
-| `POST` | `/api/suppliers` | `ADMIN` | Thêm mới nhà cung cấp |
-| `PUT` | `/api/suppliers/{ma_ncc}` | `ADMIN` | Cập nhật nhà cung cấp / trạng thái hợp tác |
-| `DELETE` | `/api/suppliers/{ma_ncc}` | `ADMIN` | Xóa nhà cung cấp chưa có sản phẩm liên kết |
-
-### Quản lý Sản phẩm & Tồn kho (`/api/products`)
-
-| Method | URL | Quyền | Mô tả |
-| :---: | :--- | :---: | :--- |
-| `GET` | `/api/products` | `ADMIN`, `STAFF` | Tra cứu sản phẩm (lọc từ khóa, loại SP, trạng thái kinh doanh) |
-| `GET` | `/api/products/{ma_sp}` | `ADMIN`, `STAFF` | Xem chi tiết sản phẩm, giá bán và tồn kho |
-| `POST` | `/api/products` | `ADMIN` | Thêm mới sản phẩm (giá nguyên VNĐ dương) |
-| `PUT` | `/api/products/{ma_sp}` | `ADMIN` | Cập nhật giá/thông tin hoặc ngừng kinh doanh mềm |
-| `POST` | `/api/products/{ma_sp}/restock` | `ADMIN` | Nhập thêm hàng vào kho (khóa dòng `SELECT FOR UPDATE`) |
-
-### Quản lý Đơn hàng (`/api/orders`)
-
-| Method | URL | Quyền | Mô tả |
-| :---: | :--- | :---: | :--- |
-| `POST` | `/api/orders` | `ADMIN`, `STAFF` | Lập đơn bán hàng (gộp dòng trùng mã, chốt giá bán, trừ tồn trong 1 transaction) |
-| `GET` | `/api/orders` | `ADMIN`, `STAFF` | Xem danh sách đơn (Admin xem tất cả, Staff chỉ xem đơn của mình) |
-| `GET` | `/api/orders/{ma_dh}` | `ADMIN`, `STAFF` | Xem chi tiết đơn hàng kèm các dòng `ctdh` |
-| `PUT` | `/api/orders/{ma_dh}/cancel` | `ADMIN` | Hủy đơn sang `CANCELLED` và hoàn kho an toàn (chống hủy lặp) |
-
-### Báo cáo & Thống kê (`/api/reports`)
-
-| Method | URL | Quyền | Mô tả |
-| :---: | :--- | :---: | :--- |
-| `GET` | `/api/reports/revenue` | `ADMIN` | Tổng doanh thu (`COMPLETED`), số đơn hoàn thành/hủy và chuỗi doanh thu theo `day` / `month` / `year` |
-| `GET` | `/api/reports/employees` | `ADMIN` | Bảng xếp hạng hiệu suất bán hàng của toàn bộ nhân viên |
-| `GET` | `/api/reports/top-products` | `ADMIN` | Top sản phẩm bán chạy theo `doanh_thu` hoặc `so_luong` |
-| `GET` | `/api/reports/categories` | `ADMIN` | Cơ cấu số đơn, sản lượng và doanh thu theo loại sản phẩm |
-| `GET` | `/api/reports/low-stock` | `ADMIN` | Cảnh báo sản phẩm có tồn kho nhỏ hơn hoặc bằng `nguong` |
-
----
-
-## 6. Kiểm thử (Pytest & Postman)
-
-### Chạy kiểm thử tự động bằng `pytest`
-
-Bộ test mặc định chạy trên SQLite trong RAM nên hoàn toàn độc lập, không ảnh hưởng dữ liệu thật trên Neon:
+### Kiểm thử nhanh bằng pytest
 
 ```bash
-python -B -m pytest -p no:cacheprovider -v tests
+# Chạy kiểm thử trên SQLite độc lập
+python -m pytest -v
+
+# Chạy kiểm thử đầy đủ trên PostgreSQL thử nghiệm (khi thiết lập socket)
+TV2_TEST_PG_SOCKET=/path/to/pg_socket python -m pytest -v
 ```
-
-*(Tùy chọn kiểm thử khóa dòng đồng thời trên PostgreSQL cục bộ: đặt biến `TV2_TEST_PG_SOCKET` theo hướng dẫn trong `docs/README_2_4_2_5.md`.)*
-
-### Kiểm thử bằng Postman
-
-Import các file trong thư mục `postman/` vào Postman và chạy bằng **Collection Runner**:
-
-* `postman/TV1_Reports.postman_collection.json`: Kiểm thử toàn bộ phân hệ TV1 (`health`, `auth`, `employees`, `accounts`, `customers`) và 5 API `/api/reports/*` trực tiếp trên server thật (`uvicorn app.main:app --reload`, cổng `8000`).
-* `postman/TV2_2_1.postman_collection.json`, `TV2_2_2_2_3.postman_collection.json`, `TV2_2_4_2_5.postman_collection.json`: Kiểm thử chi tiết các phân hệ TV2 trên máy chủ demo cục bộ (`python -B tests/demo_21.py`, cổng `8121`).
 
 ---
 
-## 7. Quy ước nhóm & Git
+## 10. Tài liệu liên quan
 
-* Không đẩy `.env`, `.venv/`, `.DS_Store`, `__pycache__/` lên GitHub (đã khai báo trong `.gitignore`).
-* Mỗi route nhận phiên CSDL qua `Depends(get_db)`; các lớp `DichVu*` kế thừa `DichVuCoSo` và chủ động quản lý `commit`/`rollback`.
+- [Tài liệu API chi tiết (57 endpoint)](docs/API.md)
+- [Hướng dẫn kiểm thử pytest, đồng thời & Postman](docs/TESTING.md)
+- Bộ Postman Collection tổng hợp: `postman/Sales_Management_API.postman_collection.json`

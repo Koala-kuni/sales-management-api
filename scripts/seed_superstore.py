@@ -1,4 +1,14 @@
-"""Script nạp toàn bộ dữ liệu từ Dataset_Superstore.xlsx vào 8 bảng PostgreSQL (Neon)."""
+"""Script nạp toàn bộ dữ liệu từ data/Dataset_Superstore.xlsx vào 8 bảng PostgreSQL.
+
+CẢNH BÁO QUAN TRỌNG:
+- Script này thực thi `TRUNCATE ... RESTART IDENTITY CASCADE`, sẽ XÓA TOÀN BỘ dữ liệu hiện có
+  bao gồm cả các bản ghi trong bảng `lich_su_kho` và `lo_import` (do CASCADE khóa ngoại).
+- Chỉ dùng để nạp dữ liệu ban đầu trên CSDL thử nghiệm/mới tinh; KHÔNG chạy lại lên CSDL đang có
+  dữ liệu vận hành. Để nâng cấp cấu trúc không mất dữ liệu, dùng `python -m scripts.migrate`.
+- Lưu ý về ngày đơn hàng (NgayDH): các ô trong Dataset_Superstore.xlsx chỉ chứa ngày (00:00:00)
+  không kèm múi giờ; khi lưu dưới dạng 00:00:00 UTC sẽ tương ứng 07:00:00 Asia/Ho_Chi_Minh,
+  giữ nguyên tuyệt đối ngày nghiệp vụ gốc (04/01/2011 - 31/12/2014).
+"""
 
 from __future__ import annotations
 
@@ -13,6 +23,10 @@ from typing import Any
 import openpyxl
 from sqlalchemy import insert, text
 from sqlalchemy.exc import SQLAlchemyError
+
+THU_MUC_GOC = Path(__file__).resolve().parents[1]
+if str(THU_MUC_GOC) not in sys.path:
+    sys.path.insert(0, str(THU_MUC_GOC))
 
 from app.core.security import bam_mat_khau
 from app.database import SessionLocal, khoi_tao_csdl
@@ -324,5 +338,5 @@ def nap_du_lieu_superstore(duong_dan_excel: Path) -> None:
 
 
 if __name__ == "__main__":
-    duong_dan = Path(__file__).resolve().parent / "Dataset_Superstore.xlsx"
+    duong_dan = THU_MUC_GOC / "data" / "Dataset_Superstore.xlsx"
     nap_du_lieu_superstore(duong_dan)

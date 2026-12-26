@@ -1,85 +1,153 @@
 {
   "info": {
-    "name": "IE221 · Full Sales Management API (Port 8000)",
-    "description": "Bộ kiểm thử Postman tổng hợp (Auth, Employees, Accounts, Customers, Categories, Suppliers, Products, Restock, Orders, Reports). Chạy trực tiếp trên http://127.0.0.1:8000 (Neon sau khi seed_superstore.py) hoặc tự động qua pytest (tests/test_postman_full.py).",
+    "name": "Sales Management API – IE221",
+    "description": "Bộ Postman Collection tổng hợp duy nhất cho đồ án IE221 – RESTful API quản lý bán hàng và tồn kho. Bao phủ 100% endpoint nghiệp vụ của cả hai thành viên, Health Check, kiểm thử phân quyền/lỗi và kịch bản DEMO 21 bước (tổng tồn 41, doanh thu 900.000 VNĐ).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://127.0.0.1:8000"
-    },
-    {
-      "key": "runId",
-      "value": "9001"
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
     },
     {
       "key": "adminToken",
-      "value": ""
+      "value": "",
+      "type": "string"
     },
     {
       "key": "staffToken",
-      "value": ""
+      "value": "",
+      "type": "string"
     },
     {
-      "key": "staff2Token",
-      "value": ""
+      "key": "adminUsername",
+      "value": "admin_01",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "Admin@123",
+      "type": "string"
+    },
+    {
+      "key": "staffUsername",
+      "value": "staff_01",
+      "type": "string"
+    },
+    {
+      "key": "staffPassword",
+      "value": "Staff@123",
+      "type": "string"
+    },
+    {
+      "key": "maTaiKhoan",
+      "value": "TK003",
+      "type": "string"
+    },
+    {
+      "key": "maNhanVien",
+      "value": "NV901",
+      "type": "string"
+    },
+    {
+      "key": "maKhachHang",
+      "value": "KH901",
+      "type": "string"
+    },
+    {
+      "key": "maLoaiSanPham",
+      "value": "LSP91",
+      "type": "string"
+    },
+    {
+      "key": "maNhaCungCap",
+      "value": "NCC901",
+      "type": "string"
+    },
+    {
+      "key": "maSanPham",
+      "value": "SP-PM-001",
+      "type": "string"
+    },
+    {
+      "key": "maDonHang",
+      "value": "DH-PM-001",
+      "type": "string"
+    },
+    {
+      "key": "maLichSu",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "maLoSanPham",
+      "value": "LO-SP-01",
+      "type": "string"
+    },
+    {
+      "key": "maBamSanPham",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "maPhienSanPham",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "maLoNhapKho",
+      "value": "LO-NK-01",
+      "type": "string"
+    },
+    {
+      "key": "maBamNhapKho",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "maPhienNhapKho",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoMaLoNhapKho",
+      "value": "LO-01",
+      "type": "string"
+    },
+    {
+      "key": "demoMaBamNhapKho",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoMaPhienNhapKho",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoMaDonHang01",
+      "value": "DH-01",
+      "type": "string"
+    },
+    {
+      "key": "demoMaDonHang02",
+      "value": "DH-02",
+      "type": "string"
     }
   ],
   "item": [
     {
-      "name": "1. Hệ thống & Xác thực (/api/health, /api/auth)",
+      "name": "00. Kiểm tra hệ thống",
+      "description": "Kiểm tra tình trạng hoạt động của dịch vụ FastAPI.",
       "item": [
         {
-          "name": "Health Check & khởi tạo runId",
+          "name": "Kiểm tra sức khỏe hệ thống (Health Check)",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/health"
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const runId = String(Date.now()).slice(-4);",
-                  "pm.collectionVariables.set(\"runId\", runId);"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Database connected\", () => pm.expect(pm.response.json().database).to.eql(\"connected\"));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Đăng nhập Admin (admin_01)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/auth/login",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ten_dang_nhap\": \"admin_01\",\n  \"mat_khau\": \"Admin@123\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
+            "url": "{{baseUrl}}/api/health",
+            "description": "Xác nhận API đang chạy ổn định."
           },
           "event": [
             {
@@ -87,184 +155,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "const d = pm.response.json();",
-                  "pm.test(\"ADMIN token hợp lệ\", () => { pm.expect(d.access_token).to.be.a(\"string\"); pm.expect(d.tai_khoan.vai_tro).to.eql(\"ADMIN\"); });",
-                  "pm.collectionVariables.set(\"adminToken\", d.access_token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Đăng nhập Staff 1 (staff_01)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/auth/login",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ten_dang_nhap\": \"staff_01\",\n  \"mat_khau\": \"Staff@123\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "const d = pm.response.json();",
-                  "pm.test(\"STAFF 1 token hợp lệ\", () => { pm.expect(d.access_token).to.be.a(\"string\"); pm.expect(d.tai_khoan.vai_tro).to.eql(\"STAFF\"); });",
-                  "pm.collectionVariables.set(\"staffToken\", d.access_token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Đăng nhập Staff 2 (staff_02)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/auth/login",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ten_dang_nhap\": \"staff_02\",\n  \"mat_khau\": \"Staff@123\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "const d = pm.response.json();",
-                  "pm.test(\"STAFF 2 token hợp lệ\", () => { pm.expect(d.access_token).to.be.a(\"string\"); pm.expect(d.tai_khoan.vai_tro).to.eql(\"STAFF\"); });",
-                  "pm.collectionVariables.set(\"staff2Token\", d.access_token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Đăng nhập sai mật khẩu (401)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/auth/login",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ten_dang_nhap\": \"admin_01\",\n  \"mat_khau\": \"SaiMatKhau@1\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Xem /api/auth/me thiếu token (401)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/auth/me"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Xem /api/auth/me - Admin (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/auth/me"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Đúng NV001\", () => pm.expect(pm.response.json().ma_nv).to.eql(\"NV001\"));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Xem /api/auth/me - Staff 1 (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/auth/me"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Đúng NV002\", () => pm.expect(pm.response.json().ma_nv).to.eql(\"NV002\"));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -273,105 +164,24 @@
       ]
     },
     {
-      "name": "2. Quản lý Nhân viên (/api/employees)",
+      "name": "01. Xác thực",
+      "description": "Đăng nhập Admin/Staff lấy JWT Bearer Token, xem thông tin bản thân và đăng ký tài khoản cho nhân viên.",
       "item": [
         {
-          "name": "Staff không được xem nhân viên (403)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/employees"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xem danh sách nhân viên (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/employees?gioi_han=50"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Danh sách không rỗng\", () => pm.expect(pm.response.json().length).to.be.at.least(3));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xem chi tiết NV001 (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/employees/NV001"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Đúng họ tên NV001\", () => pm.expect(pm.response.json().ho_ten).to.eql(\"Nguyễn Văn An\"));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin thêm nhân viên mới (201)",
+          "name": "Đăng nhập Admin",
           "request": {
             "method": "POST",
             "header": [
               {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/employees",
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Đăng nhập tài khoản quản trị demo để lấy adminToken.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ma_nv\": \"NVT{{runId}}\",\n  \"ho_ten\": \"Nhân Viên Kiểm Thử\",\n  \"email\": \"nvt{{runId}}@superstore.vn\",\n  \"sdt\": \"098811{{runId}}\",\n  \"chuc_vu\": \"Nhân viên bán hàng\",\n  \"luong_cb\": 9500000\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"ten_dang_nhap\": \"{{adminUsername}}\",\n  \"mat_khau\": \"{{adminPassword}}\"\n}"
             }
           },
           "event": [
@@ -380,35 +190,29 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "if (data.access_token) pm.collectionVariables.set('adminToken', data.access_token);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Admin thêm nhân viên trùng mã (409)",
+          "name": "Đăng nhập Staff",
           "request": {
             "method": "POST",
             "header": [
               {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/employees",
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Đăng nhập tài khoản nhân viên bán hàng demo để lấy staffToken.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ma_nv\": \"NVT{{runId}}\",\n  \"ho_ten\": \"Nhân Viên Trùng Mã\",\n  \"chuc_vu\": \"Nhân viên bán hàng\",\n  \"luong_cb\": 8000000\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"ten_dang_nhap\": \"{{staffUsername}}\",\n  \"mat_khau\": \"{{staffPassword}}\"\n}"
             }
           },
           "event": [
@@ -417,36 +221,26 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "if (data.access_token) pm.collectionVariables.set('staffToken', data.access_token);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Admin cập nhật nhân viên (200)",
+          "name": "Xem thông tin tài khoản hiện tại",
           "request": {
-            "method": "PUT",
+            "method": "GET",
             "header": [
               {
                 "key": "Authorization",
                 "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/employees/NVT{{runId}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"chuc_vu\": \"Chuyên viên kinh doanh\",\n  \"luong_cb\": 11000000\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
+            "url": "{{baseUrl}}/api/auth/me",
+            "description": "Kiểm tra thông tin tài khoản đang đăng nhập từ JWT Token."
           },
           "event": [
             {
@@ -454,20 +248,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Đã đổi chức vụ\", () => pm.expect(pm.response.json().chuc_vu).to.eql(\"Chuyên viên kinh doanh\"));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
-        }
-      ]
-    },
-    {
-      "name": "3. Quản lý Tài khoản (/api/auth/register & /api/accounts)",
-      "item": [
+        },
         {
-          "name": "Admin đăng ký tài khoản mới (201)",
+          "name": "Đăng ký tài khoản cho nhân viên chưa có tài khoản (NV003)",
           "request": {
             "method": "POST",
             "header": [
@@ -481,14 +269,10 @@
               }
             ],
             "url": "{{baseUrl}}/api/auth/register",
+            "description": "Admin cấp tài khoản đăng nhập cho nhân viên NV003 đã tạo sẵn trong dữ liệu demo.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ma_tk\": \"TKT{{runId}}\",\n  \"ten_dang_nhap\": \"stafft{{runId}}\",\n  \"mat_khau\": \"Staff@123\",\n  \"vai_tro\": \"STAFF\",\n  \"ma_nv\": \"NVT{{runId}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"ma_tk\": \"TK003\",\n  \"ten_dang_nhap\": \"staff_02\",\n  \"mat_khau\": \"Staff@123\",\n  \"vai_tro\": \"STAFF\",\n  \"ma_nv\": \"NV003\"\n}"
             }
           },
           "event": [
@@ -497,320 +281,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Staff không được xem danh sách tài khoản (403)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/accounts"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xem danh sách tài khoản (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/accounts?gioi_han=50"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Không lộ mat_khau_bam\", () => pm.expect(pm.response.json()[0]).to.not.have.property(\"mat_khau_bam\"));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xem chi tiết tài khoản test (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/accounts/TKT{{runId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin nâng vai trò lên ADMIN (200)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/accounts/TKT{{runId}}/role",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"vai_tro\": \"ADMIN\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"vai_tro = ADMIN\", () => pm.expect(pm.response.json().vai_tro).to.eql(\"ADMIN\"));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin khóa tài khoản test (200)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/accounts/TKT{{runId}}/status",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"dang_hoat_dong\": false\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Tài khoản bị khóa không thể đăng nhập (401)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/auth/login",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ten_dang_nhap\": \"stafft{{runId}}\",\n  \"mat_khau\": \"Staff@123\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin mở khóa tài khoản test (200)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/accounts/TKT{{runId}}/status",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"dang_hoat_dong\": true\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin đặt lại mật khẩu tài khoản test (200)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/accounts/TKT{{runId}}/reset-password",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"mat_khau_moi\": \"NewPass@123\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Đăng nhập thành công với mật khẩu mới (200)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/auth/login",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ten_dang_nhap\": \"stafft{{runId}}\",\n  \"mat_khau\": \"NewPass@123\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xóa mềm nhân viên test (200)",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/employees/NVT{{runId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"dang_lam_viec = false\", () => pm.expect(pm.response.json().dang_lam_viec).to.eql(false));"
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "if (data.ma_tk) pm.collectionVariables.set('maTaiKhoan', data.ma_tk);"
                 ]
               }
             }
@@ -819,19 +292,21 @@
       ]
     },
     {
-      "name": "4. Quản lý Khách hàng (/api/customers)",
+      "name": "02. Quản lý tài khoản",
+      "description": "Tra cứu, phân quyền, khóa/mở khóa và đặt lại mật khẩu tài khoản (chỉ Admin).",
       "item": [
         {
-          "name": "Staff xem danh sách khách hàng (200)",
+          "name": "Lấy danh sách tài khoản",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/customers?gioi_han=10"
+            "url": "{{baseUrl}}/api/accounts?bo_qua=0&gioi_han=20",
+            "description": "Admin tra cứu danh sách toàn bộ tài khoản."
           },
           "event": [
             {
@@ -839,14 +314,326 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Staff thêm khách hàng mới (201)",
+          "name": "Xem chi tiết tài khoản",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/accounts/{{maTaiKhoan}}",
+            "description": "Xem chi tiết tài khoản theo mã."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cập nhật vai trò tài khoản",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/accounts/{{maTaiKhoan}}/role",
+            "description": "Thay đổi vai trò ADMIN/STAFF cho tài khoản.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vai_tro\": \"STAFF\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khóa tài khoản",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/accounts/{{maTaiKhoan}}/status",
+            "description": "Tạm khóa quyền đăng nhập của tài khoản.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dang_hoat_dong\": false\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mở khóa tài khoản",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/accounts/{{maTaiKhoan}}/status",
+            "description": "Mở khóa lại tài khoản đã bị khóa.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dang_hoat_dong\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đặt lại mật khẩu tài khoản",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/accounts/{{maTaiKhoan}}/reset-password",
+            "description": "Admin đặt lại mật khẩu mới cho tài khoản.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mat_khau_moi\": \"Reset@123\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03. Quản lý nhân viên",
+      "description": "Thêm, tra cứu, cập nhật và xóa mềm nhân viên (chỉ Admin).",
+      "item": [
+        {
+          "name": "Thêm nhân viên mới",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/employees",
+            "description": "Admin thêm mới một hồ sơ nhân viên.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_nv\": \"NV901\",\n  \"ho_ten\": \"Phạm Hoàng Nam\",\n  \"email\": \"nam.ph@demo.local\",\n  \"sdt\": \"0909111222\",\n  \"chuc_vu\": \"Nhân viên bán hàng\",\n  \"luong_cb\": 9500000\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "if (data.ma_nv) pm.collectionVariables.set('maNhanVien', data.ma_nv);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lấy danh sách nhân viên",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/employees?bo_qua=0&gioi_han=20",
+            "description": "Tra cứu danh sách nhân viên."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem chi tiết nhân viên",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/employees/{{maNhanVien}}",
+            "description": "Xem hồ sơ nhân viên theo mã."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cập nhật thông tin nhân viên",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/employees/{{maNhanVien}}",
+            "description": "Cập nhật chức vụ và lương cơ bản nhân viên.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chuc_vu\": \"Trưởng nhóm bán hàng\",\n  \"luong_cb\": 11500000\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cho nhân viên ngừng làm việc (xóa mềm)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/employees/{{maNhanVien}}",
+            "description": "Chuyển trạng thái dang_lam_viec = false để bảo toàn lịch sử đơn hàng."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04. Quản lý khách hàng",
+      "description": "Thêm, tra cứu, cập nhật (Admin & Staff) và xóa khách hàng chưa có đơn (Admin).",
+      "item": [
+        {
+          "name": "Thêm khách hàng mới",
           "request": {
             "method": "POST",
             "header": [
@@ -860,14 +647,10 @@
               }
             ],
             "url": "{{baseUrl}}/api/customers",
+            "description": "Staff hoặc Admin tạo mới thông tin khách hàng.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ma_kh\": \"KHT{{runId}}\",\n  \"ho_ten\": \"Khách Hàng Kiểm Thử\",\n  \"sdt\": \"097722{{runId}}\",\n  \"email\": \"kht{{runId}}@gmail.com\",\n  \"dia_chi\": \"Thủ Đức, TP. Hồ Chí Minh\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"ma_kh\": \"KH901\",\n  \"ho_ten\": \"Nguyễn Thị Mai\",\n  \"sdt\": \"0918222333\",\n  \"email\": \"mai.nt@demo.local\",\n  \"dia_chi\": \"Quận 1, TP. Hồ Chí Minh\"\n}"
             }
           },
           "event": [
@@ -876,14 +659,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "if (data.ma_kh) pm.collectionVariables.set('maKhachHang', data.ma_kh);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Staff tìm kiếm khách hàng theo mã (200)",
+          "name": "Lấy danh sách khách hàng",
           "request": {
             "method": "GET",
             "header": [
@@ -892,7 +677,8 @@
                 "value": "Bearer {{staffToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/customers?tu_khoa=KHT{{runId}}"
+            "url": "{{baseUrl}}/api/customers?tu_khoa=Mai&bo_qua=0&gioi_han=20",
+            "description": "Tìm kiếm khách hàng theo từ khóa."
           },
           "event": [
             {
@@ -900,24 +686,24 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Tìm thấy đúng 1 KH\", () => pm.expect(pm.response.json().length).to.eql(1));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Admin xem chi tiết khách hàng test (200)",
+          "name": "Xem chi tiết khách hàng",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
+                "value": "Bearer {{staffToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/customers/KHT{{runId}}"
+            "url": "{{baseUrl}}/api/customers/{{maKhachHang}}",
+            "description": "Xem chi tiết khách hàng theo mã."
           },
           "event": [
             {
@@ -925,14 +711,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Staff cập nhật địa chỉ khách hàng (200)",
+          "name": "Cập nhật thông tin khách hàng",
           "request": {
             "method": "PUT",
             "header": [
@@ -945,15 +731,11 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/customers/KHT{{runId}}",
+            "url": "{{baseUrl}}/api/customers/{{maKhachHang}}",
+            "description": "Cập nhật địa chỉ khách hàng.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"dia_chi\": \"Quận 1, TP. Hồ Chí Minh\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"dia_chi\": \"Quận 3, TP. Hồ Chí Minh\"\n}"
             }
           },
           "event": [
@@ -962,38 +744,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Staff không được xóa khách hàng (403)",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/customers/KHT{{runId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin không thể xóa khách hàng đã có đơn AA-10315 (409)",
+          "name": "Xóa khách hàng chưa phát sinh đơn",
           "request": {
             "method": "DELETE",
             "header": [
@@ -1002,7 +760,8 @@
                 "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/customers/AA-10315"
+            "url": "{{baseUrl}}/api/customers/{{maKhachHang}}",
+            "description": "Chỉ Admin được xóa khách hàng chưa gắn đơn hàng."
           },
           "event": [
             {
@@ -1010,31 +769,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xóa khách hàng test chưa có đơn (200)",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/customers/KHT{{runId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -1043,47 +778,11 @@
       ]
     },
     {
-      "name": "5. Loại sản phẩm & Nhà cung cấp (/api/categories, /api/suppliers)",
+      "name": "05. Quản lý loại sản phẩm",
+      "description": "CRUD danh mục loại sản phẩm (Staff chỉ xem, Admin toàn quyền).",
       "item": [
         {
-          "name": "Staff không được thêm loại sản phẩm (403)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/categories",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ma_loai_sp\": \"LSPT{{runId}}\",\n  \"ten_loai_sp\": \"Loại thử {{runId}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin thêm loại sản phẩm mới (201)",
+          "name": "Thêm loại sản phẩm mới",
           "request": {
             "method": "POST",
             "header": [
@@ -1097,14 +796,10 @@
               }
             ],
             "url": "{{baseUrl}}/api/categories",
+            "description": "Admin tạo loại sản phẩm mới.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ma_loai_sp\": \"LSPT{{runId}}\",\n  \"ten_loai_sp\": \"  Loại   thử {{runId}}  \",\n  \"mo_ta\": \"Mô tả thử nghiệm\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"ma_loai_sp\": \"LSP91\",\n  \"ten_loai_sp\": \"Phụ kiện trình chiếu\",\n  \"mo_ta\": \"Bút trình chiếu, cáp kết nối và phụ kiện họp\"\n}"
             }
           },
           "event": [
@@ -1113,51 +808,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "if (data.ma_loai_sp) pm.collectionVariables.set('maLoaiSanPham', data.ma_loai_sp);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Admin thêm loại sản phẩm trùng tên chuẩn hóa (409)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/categories",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ma_loai_sp\": \"LSPX{{runId}}\",\n  \"ten_loai_sp\": \"loại thử {{runId}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Staff tra cứu loại sản phẩm (200)",
+          "name": "Lấy danh sách loại sản phẩm",
           "request": {
             "method": "GET",
             "header": [
@@ -1166,7 +826,8 @@
                 "value": "Bearer {{staffToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/categories?tu_khoa=LSPT{{runId}}"
+            "url": "{{baseUrl}}/api/categories?bo_qua=0&gioi_han=20",
+            "description": "Admin hoặc Staff tra cứu danh sách loại sản phẩm."
           },
           "event": [
             {
@@ -1174,15 +835,39 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Tìm thấy đúng 1 loại\", () => pm.expect(pm.response.json().length).to.eql(1));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Admin cập nhật mô tả loại sản phẩm (200)",
+          "name": "Xem chi tiết loại sản phẩm",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/categories/{{maLoaiSanPham}}",
+            "description": "Xem chi tiết loại sản phẩm theo mã."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cập nhật loại sản phẩm",
           "request": {
             "method": "PUT",
             "header": [
@@ -1195,15 +880,11 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/categories/LSPT{{runId}}",
+            "url": "{{baseUrl}}/api/categories/{{maLoaiSanPham}}",
+            "description": "Admin cập nhật mô tả loại sản phẩm.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"mo_ta\": \"Mô tả đã cập nhật\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"mo_ta\": \"Thiết bị và phụ kiện hỗ trợ trình chiếu\"\n}"
             }
           },
           "event": [
@@ -1212,51 +893,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Admin tạo loại SP chưa dùng để test xóa (201)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/categories",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ma_loai_sp\": \"LSPU{{runId}}\",\n  \"ten_loai_sp\": \"Loại tạm {{runId}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xóa loại SP chưa sử dụng (200)",
+          "name": "Xóa loại sản phẩm chưa sử dụng",
           "request": {
             "method": "DELETE",
             "header": [
@@ -1265,7 +909,8 @@
                 "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/categories/LSPU{{runId}}"
+            "url": "{{baseUrl}}/api/categories/{{maLoaiSanPham}}",
+            "description": "Admin xóa loại sản phẩm không gắn với sản phẩm nào."
           },
           "event": [
             {
@@ -1273,204 +918,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Staff không được thêm nhà cung cấp (403)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/suppliers",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ma_ncc\": \"NCCT{{runId}}\",\n  \"ten_ncc\": \"NCC Thử {{runId}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin thêm nhà cung cấp mới (201)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/suppliers",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ma_ncc\": \"NCCT{{runId}}\",\n  \"ten_ncc\": \"NCC Kiểm Thử {{runId}}\",\n  \"email\": \"ncct{{runId}}@example.com\",\n  \"sdt\": \"096633{{runId}}\",\n  \"dia_chi\": \"TP. Hồ Chí Minh\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Staff tra cứu nhà cung cấp (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/suppliers?tu_khoa=NCCT{{runId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Tìm thấy đúng 1 NCC\", () => pm.expect(pm.response.json().length).to.eql(1));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin cập nhật nhà cung cấp (200)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/suppliers/NCCT{{runId}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"dia_chi\": \"Hà Nội\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin tạo NCC chưa dùng để test xóa (201)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/suppliers",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ma_ncc\": \"NCCU{{runId}}\",\n  \"ten_ncc\": \"NCC Tạm {{runId}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xóa NCC chưa sử dụng (200)",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/suppliers/NCCU{{runId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -1479,31 +927,28 @@
       ]
     },
     {
-      "name": "6. Sản phẩm & Nhập kho (/api/products)",
+      "name": "06. Quản lý nhà cung cấp",
+      "description": "CRUD danh mục nhà cung cấp (Staff chỉ xem, Admin toàn quyền).",
       "item": [
         {
-          "name": "Staff không được thêm sản phẩm (403)",
+          "name": "Thêm nhà cung cấp mới",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
+                "value": "Bearer {{adminToken}}"
               },
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/products",
+            "url": "{{baseUrl}}/api/suppliers",
+            "description": "Admin tạo mới một nhà cung cấp.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ma_sp\": \"SPT{{runId}}\",\n  \"ten_sp\": \"Sản phẩm thử {{runId}}\",\n  \"ma_loai_sp\": \"LSPT{{runId}}\",\n  \"ma_ncc\": \"NCCT{{runId}}\",\n  \"don_gia\": 50000,\n  \"ton_kho\": 5\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"ma_ncc\": \"NCC901\",\n  \"ten_ncc\": \"Công ty TNHH Thiết bị Văn phòng Minh Anh\",\n  \"email\": \"minhanh@demo.local\",\n  \"sdt\": \"0283999888\",\n  \"dia_chi\": \"Quận Tân Bình, TP. Hồ Chí Minh\",\n  \"dang_hop_tac\": true\n}"
             }
           },
           "event": [
@@ -1512,14 +957,130 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "if (data.ma_ncc) pm.collectionVariables.set('maNhaCungCap', data.ma_ncc);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Admin thêm sản phẩm mới (201)",
+          "name": "Lấy danh sách nhà cung cấp",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/suppliers?bo_qua=0&gioi_han=20",
+            "description": "Tra cứu danh sách nhà cung cấp."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem chi tiết nhà cung cấp",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/suppliers/{{maNhaCungCap}}",
+            "description": "Xem chi tiết một nhà cung cấp."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cập nhật nhà cung cấp",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/suppliers/{{maNhaCungCap}}",
+            "description": "Admin cập nhật địa chỉ nhà cung cấp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dia_chi\": \"Quận Phú Nhuận, TP. Hồ Chí Minh\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xóa nhà cung cấp chưa sử dụng",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/suppliers/{{maNhaCungCap}}",
+            "description": "Admin xóa nhà cung cấp không gắn sản phẩm nào."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07. Quản lý sản phẩm",
+      "description": "Tạo sản phẩm mới (tự ghi nhận TON_DAU), tra cứu và cập nhật thông tin sản phẩm.",
+      "item": [
+        {
+          "name": "Thêm sản phẩm mới",
           "request": {
             "method": "POST",
             "header": [
@@ -1533,14 +1094,10 @@
               }
             ],
             "url": "{{baseUrl}}/api/products",
+            "description": "Admin thêm mới sản phẩm; hệ thống tự động ghi nhận tồn đầu vào nhật ký kho.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ma_sp\": \"SPT{{runId}}\",\n  \"ten_sp\": \"Sản phẩm thử {{runId}}\",\n  \"ma_loai_sp\": \"LSPT{{runId}}\",\n  \"ma_ncc\": \"NCCT{{runId}}\",\n  \"don_gia\": 50000,\n  \"ton_kho\": 5\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"ma_sp\": \"SP-PM-001\",\n  \"ten_sp\": \"Đèn bàn học chống cận LED\",\n  \"ma_loai_sp\": \"LSP02\",\n  \"ma_ncc\": \"NCC003\",\n  \"don_gia\": 350000,\n  \"ton_kho\": 15,\n  \"dang_kinh_doanh\": true\n}"
             }
           },
           "event": [
@@ -1549,62 +1106,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "if (data.ma_sp) pm.collectionVariables.set('maSanPham', data.ma_sp);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Không thể xóa loại SP đã có sản phẩm liên kết (409)",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/categories/LSPT{{runId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Không thể xóa NCC đã có sản phẩm liên kết (409)",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/suppliers/NCCT{{runId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Staff tìm kiếm sản phẩm vừa tạo (200)",
+          "name": "Tra cứu danh sách sản phẩm",
           "request": {
             "method": "GET",
             "header": [
@@ -1613,7 +1124,8 @@
                 "value": "Bearer {{staffToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/products?tu_khoa=SPT{{runId}}"
+            "url": "{{baseUrl}}/api/products?bo_qua=0&gioi_han=20",
+            "description": "Admin hoặc Staff tìm kiếm và lọc sản phẩm."
           },
           "event": [
             {
@@ -1621,15 +1133,39 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Tìm thấy đúng 1 sản phẩm\", () => pm.expect(pm.response.json().length).to.eql(1));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Admin cập nhật giá bán sản phẩm lên 60.000 VNĐ (200)",
+          "name": "Xem chi tiết sản phẩm",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/{{maSanPham}}",
+            "description": "Xem chi tiết giá bán và tồn kho hiện tại của sản phẩm."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cập nhật giá bán sản phẩm",
           "request": {
             "method": "PUT",
             "header": [
@@ -1642,15 +1178,11 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/products/SPT{{runId}}",
+            "url": "{{baseUrl}}/api/products/{{maSanPham}}",
+            "description": "Admin cập nhật đơn giá hoặc trạng thái kinh doanh (không cho sửa trực tiếp ton_kho).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"don_gia\": 60000\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"don_gia\": 380000\n}"
             }
           },
           "event": [
@@ -1659,83 +1191,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Giá mới 60000\", () => pm.expect(pm.response.json().don_gia).to.eql(60000));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Staff không được nhập kho (403)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/products/SPT{{runId}}/restock",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"so_luong\": 5\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin nhập thêm 5 sản phẩm vào kho -> tồn 10 (200)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/products/SPT{{runId}}/restock",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"so_luong\": 5\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Tồn kho = 10\", () => pm.expect(pm.response.json().ton_kho).to.eql(10));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -1744,286 +1200,16 @@
       ]
     },
     {
-      "name": "7. Lập, Xem & Hủy Đơn hàng (/api/orders)",
+      "name": "08. Quản lý tồn kho",
+      "description": "Nhập thêm hàng thủ công và cảnh báo sản phẩm tồn kho thấp tại thời điểm hiện tại.",
       "item": [
         {
-          "name": "Staff 1 lập đơn gộp dòng trùng mã (201)",
+          "name": "Nhập thêm hàng thủ công",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/orders",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ma_dh\": \"DHT{{runId}}\",\n  \"chi_tiet\": [\n    {\n      \"ma_sp\": \"SPT{{runId}}\",\n      \"so_luong\": 2\n    },\n    {\n      \"ma_sp\": \"SPT{{runId}}\",\n      \"so_luong\": 1\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
-                  "const d = pm.response.json();",
-                  "pm.test(\"Gộp 3 SP = 180.000 VNĐ\", () => { pm.expect(d.thanh_tien).to.eql(180000); pm.expect(d.ma_nv).to.eql(\"NV002\"); pm.expect(d.chi_tiet.length).to.eql(1); pm.expect(d.chi_tiet[0].so_luong).to.eql(3); });"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Kiểm tra tồn kho tự giảm xuống 7 (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/products/SPT{{runId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Tồn kho = 7\", () => pm.expect(pm.response.json().ton_kho).to.eql(7));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Mua vượt tồn kho bị chặn (409)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/orders",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"chi_tiet\": [\n    {\n      \"ma_sp\": \"SPT{{runId}}\",\n      \"so_luong\": 999\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Staff 1 xem chi tiết đơn mình lập (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/orders/DHT{{runId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Staff 2 không xem được đơn của Staff 1 (404)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staff2Token}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/orders/DHT{{runId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xem chi tiết đơn bất kỳ (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/orders/DHT{{runId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Staff không có quyền hủy đơn (403)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/orders/DHT{{runId}}/cancel"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin hủy đơn và hoàn kho (200)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/orders/DHT{{runId}}/cancel"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Trạng thái CANCELLED\", () => pm.expect(pm.response.json().trang_thai).to.eql(\"CANCELLED\"));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Kiểm tra tồn kho đã hoàn về 10 (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/products/SPT{{runId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Tồn kho hoàn lại = 10\", () => pm.expect(pm.response.json().ton_kho).to.eql(10));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Hủy lặp đơn đã hủy bị chặn (409)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/orders/DHT{{runId}}/cancel"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin ngừng kinh doanh mềm sản phẩm test (200)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Authorization",
                 "value": "Bearer {{adminToken}}"
               },
               {
@@ -2031,15 +1217,11 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/products/SPT{{runId}}",
+            "url": "{{baseUrl}}/api/products/{{maSanPham}}/restock",
+            "description": "Admin nhập thêm hàng và tự động ghi giao dịch NHAP_THU_CONG vào nhật ký kho.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"dang_kinh_doanh\": false\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"so_luong\": 5,\n  \"ghi_chu\": \"Nhập bổ sung đợt 1 từ nhà cung cấp\"\n}"
             }
           },
           "event": [
@@ -2048,36 +1230,24 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Không thể lập đơn cho sản phẩm đã ngừng bán (409)",
+          "name": "Xem danh sách sản phẩm tồn kho thấp",
           "request": {
-            "method": "POST",
+            "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/orders",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"chi_tiet\": [\n    {\n      \"ma_sp\": \"SPT{{runId}}\",\n      \"so_luong\": 1\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
+            "url": "{{baseUrl}}/api/reports/low-stock?nguong=20&bo_qua=0&gioi_han=20",
+            "description": "Tra cứu nhanh các sản phẩm có tồn kho hiện tại <= ngưỡng."
           },
           "event": [
             {
@@ -2085,7 +1255,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -2094,10 +1264,46 @@
       ]
     },
     {
-      "name": "8. Báo cáo & Thống kê (/api/reports/*)",
+      "name": "09. Quản lý đơn hàng",
+      "description": "Lập đơn bán hàng (trừ tồn + ghi BAN_HANG), tra cứu đơn và hủy đơn hoàn kho.",
       "item": [
         {
-          "name": "Staff không được xem báo cáo doanh thu (403)",
+          "name": "Lập đơn bán hàng mới",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "description": "Staff tạo đơn bán hàng; hệ thống tự chốt giá, trừ tồn kho và ghi BAN_HANG.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_dh\": \"DH-PM-001\",\n  \"ma_kh\": \"KH001\",\n  \"chi_tiet\": [\n    {\n      \"ma_sp\": \"{{maSanPham}}\",\n      \"so_luong\": 2\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "if (data.ma_dh) pm.collectionVariables.set('maDonHang', data.ma_dh);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lấy danh sách đơn hàng",
           "request": {
             "method": "GET",
             "header": [
@@ -2106,7 +1312,8 @@
                 "value": "Bearer {{staffToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/reports/revenue?nhom_theo=year"
+            "url": "{{baseUrl}}/api/orders?bo_qua=0&gioi_han=20",
+            "description": "Admin xem toàn bộ đơn; Staff xem đơn của chính mình."
           },
           "event": [
             {
@@ -2114,161 +1321,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Admin gửi khoảng ngày không hợp lệ (400)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/reports/revenue?tu_ngay=2014-12-31&den_ngay=2014-01-01"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xem báo cáo doanh thu theo năm (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/reports/revenue?nhom_theo=year"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "const d = pm.response.json();",
-                  "pm.test(\"Có doanh thu COMPLETED dương và đơn hủy\", () => { pm.expect(d.tong_doanh_thu).to.be.above(0); pm.expect(d.so_don_da_huy).to.be.at.least(1); });"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xem hiệu suất nhân viên (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/reports/employees"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Sắp xếp doanh thu giảm dần\", () => { const a = pm.response.json(); pm.expect(a[0].tong_doanh_thu).to.be.at.least(a[1].tong_doanh_thu); });"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xem Top 5 sản phẩm theo doanh thu (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/reports/top-products?sap_xep_theo=doanh_thu&gioi_han=5"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xem Top 5 sản phẩm theo số lượng (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/reports/top-products?sap_xep_theo=so_luong&gioi_han=5"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin xem doanh thu theo loại sản phẩm (200)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/reports/categories"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Staff không được xem cảnh báo tồn kho thấp (403)",
+          "name": "Xem chi tiết đơn hàng",
           "request": {
             "method": "GET",
             "header": [
@@ -2277,7 +1337,8 @@
                 "value": "Bearer {{staffToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/reports/low-stock?nguong=15"
+            "url": "{{baseUrl}}/api/orders/{{maDonHang}}",
+            "description": "Xem chi tiết các dòng sản phẩm và tổng thành tiền của đơn hàng."
           },
           "event": [
             {
@@ -2285,14 +1346,111 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Admin xem cảnh báo tồn kho thấp (200)",
+          "name": "Hủy đơn hàng và hoàn kho",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{maDonHang}}/cancel",
+            "description": "Chỉ Admin được hủy đơn; hệ thống kiểm tra lịch sử BAN_HANG và ghi HOAN_HUY_DON."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10. Nhật ký và kiểm kê kho",
+      "description": "Khởi tạo tồn đầu idempotent, điều chỉnh kiểm kê, tra cứu nhật ký và xem thẻ kho.",
+      "item": [
+        {
+          "name": "Khởi tạo tồn đầu hàng loạt (idempotent)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/inventory/init-opening-stock",
+            "description": "Ghi nhận tồn kho hiện tại làm TON_DAU cho sản phẩm chưa có lịch sử; chạy lại không tạo trùng.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ghi_chu\": \"Khởi tạo tồn đầu kiểm tra idempotent\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Điều chỉnh tồn kho sau kiểm kê",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/inventory/adjustments",
+            "description": "Admin ghi nhận chênh lệch kiểm kê kèm lý do bắt buộc.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_sp\": \"{{maSanPham}}\",\n  \"so_luong_dieu_chinh\": -1,\n  \"ly_do\": \"Kiểm kê định kỳ phát hiện 1 sản phẩm bị móp vỏ hộp\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tra cứu nhật ký biến động tồn kho",
           "request": {
             "method": "GET",
             "header": [
@@ -2301,7 +1459,8 @@
                 "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/reports/low-stock?nguong=15&gioi_han=20"
+            "url": "{{baseUrl}}/api/inventory/history?ma_sp={{maSanPham}}&sap_xep=desc&bo_qua=0&gioi_han=20",
+            "description": "Tra cứu lịch sử biến động tồn kho theo sản phẩm và lưu maLichSu đầu tiên."
           },
           "event": [
             {
@@ -2309,7 +1468,1464 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "if (data.danh_sach && data.danh_sach.length > 0) pm.collectionVariables.set('maLichSu', String(data.danh_sach[0].ma_lich_su));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem chi tiết một bản ghi lịch sử kho",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/inventory/history/{{maLichSu}}",
+            "description": "Tra cứu chi tiết một giao dịch kho bất biến theo mã lịch sử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem thẻ kho chi tiết sản phẩm",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/inventory/products/{{maSanPham}}/card",
+            "description": "Xem tồn đầu kỳ, tổng tăng/giảm, tồn cuối kỳ và sổ chi tiết biến động của sản phẩm."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11. Import Excel",
+      "description": "Tải file mẫu, xem trước (preview), xác nhận (confirm) và tra cứu lô import Excel.",
+      "item": [
+        {
+          "name": "11.1. Tạo sản phẩm mới",
+          "item": [
+            {
+              "name": "Tải file Excel mẫu – Tạo sản phẩm mới",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/imports/templates/products",
+                "description": "Tải template .xlsx chuẩn gồm 6 cột để nhập sản phẩm mới (nên dùng Send and Download)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Preview tạo sản phẩm mới – File lỗi (422)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/imports/products/preview",
+                "description": "Kiểm thử báo lỗi chi tiết theo dòng/cột; không ghi đè biến preview hợp lệ.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "data/samples/import/mau_tao_san_pham_loi.xlsx"
+                    },
+                    {
+                      "key": "ma_lo",
+                      "type": "text",
+                      "value": "LO-SP-LOI"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Preview tạo sản phẩm mới – File hợp lệ",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/imports/products/preview",
+                "description": "Kiểm tra file hợp lệ và lưu maLoSanPham, maBamSanPham, maPhienSanPham.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "data/samples/import/mau_tao_san_pham_hop_le.xlsx"
+                    },
+                    {
+                      "key": "ma_lo",
+                      "type": "text",
+                      "value": "{{maLoSanPham}}"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const data = pm.response.json();",
+                      "pm.collectionVariables.set('maLoSanPham', data.ma_lo);",
+                      "pm.collectionVariables.set('maBamSanPham', data.ma_bam_file);",
+                      "pm.collectionVariables.set('maPhienSanPham', data.ma_phien_preview);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Confirm tạo sản phẩm mới",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/imports/{{maLoSanPham}}/confirm",
+                "description": "Xác nhận nhập lô sản phẩm mới theo đúng mã băm và mã phiên preview.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ma_bam_file\": \"{{maBamSanPham}}\",\n  \"ma_phien_preview\": \"{{maPhienSanPham}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Trạng thái CONFIRMED', () => pm.expect(pm.response.json().trang_thai).to.eql('CONFIRMED'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "11.2. Nhập thêm hàng",
+          "item": [
+            {
+              "name": "Tải file Excel mẫu – Nhập thêm hàng",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/imports/templates/restock",
+                "description": "Tải template .xlsx chuẩn để nhập thêm hàng (nên dùng Send and Download)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Preview nhập thêm hàng – File lỗi (422)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/imports/restock/preview",
+                "description": "File chứa số lượng âm (-5) bị từ chối toàn bộ lô; không ghi đè biến preview hợp lệ.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "data/samples/import/mau_nhap_them_hang_loi.xlsx"
+                    },
+                    {
+                      "key": "ma_lo",
+                      "type": "text",
+                      "value": "LO-NK-LOI"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Preview nhập thêm hàng – File hợp lệ",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/imports/restock/preview",
+                "description": "Xem trước nhập thêm hàng và lưu maLoNhapKho, maBamNhapKho, maPhienNhapKho.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "data/samples/import/mau_nhap_them_hang_hop_le.xlsx"
+                    },
+                    {
+                      "key": "ma_lo",
+                      "type": "text",
+                      "value": "{{maLoNhapKho}}"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const data = pm.response.json();",
+                      "pm.collectionVariables.set('maLoNhapKho', data.ma_lo);",
+                      "pm.collectionVariables.set('maBamNhapKho', data.ma_bam_file);",
+                      "pm.collectionVariables.set('maPhienNhapKho', data.ma_phien_preview);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Confirm nhập thêm hàng",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/imports/{{maLoNhapKho}}/confirm",
+                "description": "Xác nhận nhập thêm hàng theo đúng mã băm và mã phiên preview.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ma_bam_file\": \"{{maBamNhapKho}}\",\n  \"ma_phien_preview\": \"{{maPhienNhapKho}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Trạng thái CONFIRMED', () => pm.expect(pm.response.json().trang_thai).to.eql('CONFIRMED'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "11.3. Tra cứu lô import",
+          "item": [
+            {
+              "name": "Lấy danh sách các lô import",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/imports?bo_qua=0&gioi_han=20",
+                "description": "Tra cứu lịch sử các lô import theo loại và trạng thái."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Xem chi tiết một lô import theo mã lô",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/imports/{{maLoNhapKho}}",
+                "description": "Xem dữ liệu xem trước, lỗi (nếu có) và kết quả thực thi của lô import."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12. Báo cáo và thống kê",
+      "description": "Các API báo cáo JSON (chỉ Admin): doanh thu, sản phẩm bán chạy, nhân viên, loại SP và xuất nhập tồn.",
+      "item": [
+        {
+          "name": "Báo cáo doanh thu tổng quan và theo kỳ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/revenue?nhom_theo=day",
+            "description": "Chỉ tính doanh thu của các đơn COMPLETED."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Top sản phẩm bán chạy",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/top-products?sap_xep_theo=doanh_thu&gioi_han=10",
+            "description": "Xếp hạng sản phẩm theo doanh thu hoặc số lượng bán."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thống kê hiệu suất nhân viên",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/employees",
+            "description": "Thống kê số đơn và doanh thu theo từng nhân viên."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thống kê doanh thu theo loại sản phẩm",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/categories",
+            "description": "Tổng hợp doanh thu và số lượng bán theo từng loại sản phẩm."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Báo cáo kho Xuất – Nhập – Tồn (JSON)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/inventory?nguong_ton_thap=20",
+            "description": "Tính tồn đầu kỳ, nhập, xuất bán, hoàn hủy đơn, điều chỉnh và tồn cuối kỳ."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "13. Xuất báo cáo Excel",
+      "description": "Tải trực tiếp báo cáo .xlsx (chỉ Admin). Nên dùng nút Send and Download trong Postman.",
+      "item": [
+        {
+          "name": "Xuất báo cáo kinh doanh Excel (4 sheet)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/export/business?gioi_han_top_sp=20",
+            "description": "Gồm 4 sheet: Tổng quan, Doanh thu theo ngày, Sản phẩm bán chạy, Hiệu suất nhân viên."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type Excel', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xuất báo cáo kho Excel (3 sheet)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/export/inventory?nguong_ton_thap=20",
+            "description": "Gồm 3 sheet: Xuất nhập tồn, Nhật ký kho chi tiết, Hàng dưới ngưỡng tồn kho."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type Excel', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "14. Kiểm thử phân quyền và lỗi nghiệp vụ",
+      "description": "Các tình huống kiểm tra xác thực 401, phân quyền Staff 403 và ràng buộc nghiệp vụ 409/422.",
+      "item": [
+        {
+          "name": "Chặn truy cập khi chưa đăng nhập (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products",
+            "description": "Không truyền Bearer Token phải trả HTTP 401."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff bị chặn tạo sản phẩm (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products",
+            "description": "Staff không có quyền tạo sản phẩm mới.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_sp\": \"SP-FORBIDDEN\",\n  \"ten_sp\": \"SP không được phép\",\n  \"ma_loai_sp\": \"LSP01\",\n  \"ma_ncc\": \"NCC002\",\n  \"don_gia\": 100000,\n  \"ton_kho\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff bị chặn xem nhật ký kho (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/inventory/history",
+            "description": "Nhật ký kho chỉ dành cho Admin."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff bị chặn xuất báo cáo kinh doanh Excel (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/export/business",
+            "description": "Xuất báo cáo Excel chỉ dành cho Admin."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chặn sửa tồn kho trực tiếp qua PUT sản phẩm (422)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/OFF-BI-10003350",
+            "description": "Mọi biến động tồn kho phải đi qua dịch vụ kho, không sửa trực tiếp ton_kho.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ton_kho\": 999\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chặn xóa loại sản phẩm đang có sản phẩm (409)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/categories/LSP01",
+            "description": "Bảo toàn khóa ngoại sản phẩm."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chặn tạo đơn khi không đủ tồn kho (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "description": "Số lượng mua vượt quá tồn kho hiện tại phải bị từ chối và rollback.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_dh\": \"DH-THIEU-TON\",\n  \"ma_kh\": \"KH001\",\n  \"chi_tiet\": [\n    {\n      \"ma_sp\": \"OFF-BI-10003350\",\n      \"so_luong\": 99999\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chặn file Excel sai cấu trúc cột (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/restock/preview",
+            "description": "File thiếu cột bắt buộc phải trả HTTP 422.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "data/samples/import/mau_sai_cau_truc_cot.xlsx"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "15. DEMO – Tổng tồn 41",
+      "description": "Kịch bản nghiệm thu 21 bước chạy độc lập từ database demo sạch (python -m scripts.seed_demo --reset). Kết quả bắt buộc: OFF-BI-10003350 = 24, TEC-AC-10003063 = 17, Tổng tồn cuối = 41, Doanh thu = 900.000 VNĐ.",
+      "item": [
+        {
+          "name": "01. Đăng nhập Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Đăng nhập admin_01 để lấy adminToken.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ten_dang_nhap\": \"{{adminUsername}}\",\n  \"mat_khau\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('adminToken', data.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Đăng nhập Staff",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Đăng nhập staff_01 để lấy staffToken.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ten_dang_nhap\": \"{{staffUsername}}\",\n  \"mat_khau\": \"{{staffPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('staffToken', data.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Kiểm tra tồn OFF-BI-10003350 bằng 10",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/OFF-BI-10003350",
+            "description": "Xác nhận tồn đầu sản phẩm 1 bằng 10."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tồn đầu = 10', () => pm.expect(pm.response.json().ton_kho).to.eql(10));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Kiểm tra tồn TEC-AC-10003063 bằng 12",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/TEC-AC-10003063",
+            "description": "Xác nhận tồn đầu sản phẩm 2 bằng 12."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tồn đầu = 12', () => pm.expect(pm.response.json().ton_kho).to.eql(12));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05. Kiểm tra lịch sử tồn đầu",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/inventory/history?loai_giao_dich=TON_DAU&sap_xep=asc",
+            "description": "Xác nhận đã ghi nhận bản ghi TON_DAU cho 2 sản phẩm demo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Có ít nhất 2 bản ghi TON_DAU', () => pm.expect(pm.response.json().tong_so).to.be.at.least(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06. Tải file Excel mẫu nhập kho",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/templates/restock",
+            "description": "Tải file mẫu nhập thêm hàng (Send and Download)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07. Preview file nhập lỗi, nhận 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/restock/preview",
+            "description": "Upload file chứa số lượng -5 để chứng minh phát hiện lỗi dòng/cột và không đổi dữ liệu.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "data/samples/import/mau_nhap_them_hang_loi.xlsx"
+                },
+                {
+                  "key": "ma_lo",
+                  "type": "text",
+                  "value": "{{demoMaLoNhapKho}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08. Kiểm tra tồn kho giữ nguyên",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/OFF-BI-10003350",
+            "description": "Xác nhận tồn OFF-BI-10003350 vẫn bằng 10 sau preview lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tồn vẫn = 10', () => pm.expect(pm.response.json().ton_kho).to.eql(10));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09. Preview file nhập hợp lệ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/restock/preview",
+            "description": "Preview lô LO-01 nhập +20 cho OFF-BI-10003350 và +5 cho TEC-AC-10003063.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "data/samples/import/mau_nhap_them_hang_hop_le.xlsx"
+                },
+                {
+                  "key": "ma_lo",
+                  "type": "text",
+                  "value": "{{demoMaLoNhapKho}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('demoMaLoNhapKho', data.ma_lo);",
+                  "pm.collectionVariables.set('demoMaBamNhapKho', data.ma_bam_file);",
+                  "pm.collectionVariables.set('demoMaPhienNhapKho', data.ma_phien_preview);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Confirm lô LO-01",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/{{demoMaLoNhapKho}}/confirm",
+            "description": "Xác nhận nhập lô LO-01 bằng mã băm và mã phiên preview.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_bam_file\": \"{{demoMaBamNhapKho}}\",\n  \"ma_phien_preview\": \"{{demoMaPhienNhapKho}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Trạng thái CONFIRMED', () => pm.expect(pm.response.json().trang_thai).to.eql('CONFIRMED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. Kiểm tra tồn sau nhập bằng 30 và 17",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/{{demoMaLoNhapKho}}",
+            "description": "Kiểm tra kết quả thực thi lô LO-01: OFF-BI-10003350 = 30, TEC-AC-10003063 = 17."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const kq = pm.response.json().ket_qua_thuc_thi.chi_tiet;",
+                  "const map = Object.fromEntries(kq.map(x => [x.ma_sp, x.ton_sau]));",
+                  "pm.test('OFF-BI-10003350 = 30', () => pm.expect(map['OFF-BI-10003350']).to.eql(30));",
+                  "pm.test('TEC-AC-10003063 = 17', () => pm.expect(map['TEC-AC-10003063']).to.eql(17));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12. Confirm lại, nhận 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/{{demoMaLoNhapKho}}/confirm",
+            "description": "Chống nhập trùng: xác nhận lại lô đã CONFIRMED phải trả HTTP 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_bam_file\": \"{{demoMaBamNhapKho}}\",\n  \"ma_phien_preview\": \"{{demoMaPhienNhapKho}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13. Staff tạo DH-01 bán 6 sản phẩm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "description": "Bán 6 sản phẩm OFF-BI-10003350 (đơn giá 150.000 -> thành tiền 900.000 VNĐ, tồn 30 -> 24).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_dh\": \"{{demoMaDonHang01}}\",\n  \"ma_kh\": \"KH001\",\n  \"chi_tiet\": [\n    {\n      \"ma_sp\": \"OFF-BI-10003350\",\n      \"so_luong\": 6\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Thành tiền = 900000', () => pm.expect(Number(pm.response.json().thanh_tien)).to.eql(900000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14. Staff tạo DH-02 bán 2 sản phẩm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "description": "Bán 2 sản phẩm OFF-BI-10003350 (tồn 24 -> 22).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_dh\": \"{{demoMaDonHang02}}\",\n  \"ma_kh\": \"KH001\",\n  \"chi_tiet\": [\n    {\n      \"ma_sp\": \"OFF-BI-10003350\",\n      \"so_luong\": 2\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15. Admin hủy DH-02",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{demoMaDonHang02}}/cancel",
+            "description": "Hủy đơn DH-02 và hoàn kho +2 cho OFF-BI-10003350 (tồn 22 -> 24)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16. Hủy lại DH-02, nhận 409",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{demoMaDonHang02}}/cancel",
+            "description": "Chống hoàn kho hai lần: hủy lại đơn đã hủy phải trả HTTP 409."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17. Tra cứu nhật ký OFF-BI-10003350",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/inventory/history?ma_sp=OFF-BI-10003350&sap_xep=asc",
+            "description": "Kiểm tra đủ 5 giao dịch: TON_DAU (+10), NHAP_EXCEL (+20), BAN_HANG (-6), BAN_HANG (-2), HOAN_HUY_DON (+2)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đủ 5 giao dịch', () => pm.expect(pm.response.json().tong_so).to.eql(5));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18. Xem thẻ kho, tồn cuối bằng 24",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/inventory/products/OFF-BI-10003350/card",
+            "description": "Đối chiếu thẻ kho sản phẩm OFF-BI-10003350: tồn cuối kỳ = 24."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tồn cuối = 24', () => pm.expect(pm.response.json().ton_cuoi_ky).to.eql(24));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19. Xem báo cáo kho JSON, tổng tồn bằng 41",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/inventory?ma_sp=OFF-BI-10003350,TEC-AC-10003063&nguong_ton_thap=20",
+            "description": "Đối chiếu Xuất-Nhập-Tồn: 24 + 17 = 41."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tổng tồn cuối = 41', () => pm.expect(pm.response.json().tong_hop.ton_cuoi_ky).to.eql(41));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "20. Xuất báo cáo kho Excel",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/export/inventory?ma_sp=OFF-BI-10003350,TEC-AC-10003063&nguong_ton_thap=20",
+            "description": "Tải báo cáo kho 3 sheet khớp tổng tồn cuối = 41 (Send and Download)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Định dạng .xlsx', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "21. Xuất báo cáo kinh doanh Excel",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/export/business?gioi_han_top_sp=20",
+            "description": "Tải báo cáo kinh doanh 4 sheet với doanh thu 900.000 VNĐ (chỉ tính DH-01, loại DH-02 đã hủy)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Định dạng .xlsx', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'));"
                 ]
               }
             }

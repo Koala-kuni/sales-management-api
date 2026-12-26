@@ -3,24 +3,35 @@
 from typing import override
 
 from sqlalchemy import or_, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.exceptions import KhongTimThayDuLieu, LoiNghiepVu, TrungDuLieu
 from app.models.loai_sp import LoaiSP
 from app.models.nha_cung_cap import NhaCungCap
 from app.models.san_pham import SanPham
+from app.models.tai_khoan import TaiKhoan
 from app.schemas.san_pham import (
-    TON_KHO_TOI_DA,
     NhapKhoYeuCau,
     SanPhamCapNhat,
     SanPhamPhanHoi,
     SanPhamTaoMoi,
 )
 from app.services.base import DichVuCoSo
+from app.services.kho import DichVuKho
 
 
 class DichVuSanPham(DichVuCoSo):
     """Quản lý thông tin bán hàng, nhập kho và tra cứu tồn thấp."""
+
+    def __init__(self, db: Session, tai_khoan: TaiKhoan | None = None) -> None:
+        super().__init__(db)
+        self._tai_khoan = tai_khoan
+        self._dich_vu_kho = DichVuKho(db)
+
+    @property
+    def _ma_nv(self) -> str | None:
+        return self._tai_khoan.ma_nv if self._tai_khoan is not None else None
 
     def _tim_san_pham(self, ma_sp: str, khoa_dong: bool = False) -> SanPham:
         """Tìm theo mã và khóa dòng khi cần đọc số tồn để nhập thêm hàng."""
@@ -88,7 +99,7 @@ class DichVuSanPham(DichVuCoSo):
         return SanPhamPhanHoi.model_validate(san_pham)
 
     def tao_moi(self, du_lieu: SanPhamTaoMoi) -> SanPhamPhanHoi:
-        """Tạo sản phẩm với giá VNĐ và số tồn ban đầu."""
+        """Tạo sản phẩm mới và đồng thời ghi nhận tồn đầu trong cùng một giao dịch."""
         self._kiem_tra_lien_ket(du_lieu.ma_loai_sp, du_lieu.ma_ncc)
         san_pham_moi = SanPham(
             ma_sp=du_lieu.ma_sp,
@@ -99,8 +110,29 @@ class DichVuSanPham(DichVuCoSo):
             ton_kho=du_lieu.ton_kho,
             dang_kinh_doanh=du_lieu.dang_kinh_doanh,
         )
-        self._db.add(san_pham_moi)
-        return self._luu_san_pham(san_pham_moi)
+        try:
+            self._db.add(san_pham_moi)
+            # Flush trước để đảm bảo khóa ngoại ma_sp tồn tại và bắt sớm lỗi trùng mã
+            self._db.flush()
+            self._dich_vu_kho.ghi_nhan_ton_dau_cho_san_pham(
+                san_pham=san_pham_moi,
+                ma_nv=self._ma_nv,
+                ghi_chu="Ghi nhận tồn đầu khi tạo sản phẩm mới",
+            )
+            return self._luu_san_pham(san_pham_moi)
+        except IntegrityError as loi:
+            self._db.rollback()
+            ma_loi = getattr(loi.orig, "sqlstate", None)
+            if ma_loi == "23505":
+                raise TrungDuLieu("Mã sản phẩm đã tồn tại.") from loi
+            if ma_loi == "23503":
+                raise LoiNghiepVu(
+                    "Loại sản phẩm hoặc nhà cung cấp không còn tồn tại.", ma_loi_http=409
+                ) from loi
+            raise
+        except SQLAlchemyError:
+            self._db.rollback()
+            raise
 
     def cap_nhat(self, ma_sp: str, du_lieu: SanPhamCapNhat) -> SanPhamPhanHoi:
         """Sửa các trường được gửi, giữ sản phẩm ngừng bán để tra cứu lịch sử."""
@@ -123,13 +155,14 @@ class DichVuSanPham(DichVuCoSo):
         return self._luu_san_pham(san_pham)
 
     def nhap_kho(self, ma_sp: str, du_lieu: NhapKhoYeuCau) -> SanPhamPhanHoi:
-        """Khóa dòng đến khi lưu xong để hai lần nhập đồng thời không ghi đè nhau."""
-        san_pham = self._tim_san_pham(ma_sp, khoa_dong=True)
-        ton_moi = san_pham.ton_kho + du_lieu.so_luong
-        if ton_moi > TON_KHO_TOI_DA:
-            raise LoiNghiepVu("Tồn kho vượt giới hạn lưu trữ.", ma_loi_http=409)
-        san_pham.ton_kho = ton_moi
-        return self._luu_san_pham(san_pham)
+        """Ủy quyền cập nhật kho và ghi nhật ký NHAP_THU_CONG cho DichVuKho dùng chung."""
+        san_pham = self._dich_vu_kho.nhap_kho_thu_cong(
+            ma_sp=ma_sp,
+            so_luong=du_lieu.so_luong,
+            ma_nv=self._ma_nv,
+            ghi_chu=du_lieu.ghi_chu,
+        )
+        return SanPhamPhanHoi.model_validate(san_pham)
 
     def lay_ton_kho_thap(
         self,

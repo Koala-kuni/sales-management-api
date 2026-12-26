@@ -17,6 +17,9 @@ from app.routers import san_pham as san_pham_router
 from app.routers import tai_khoan as tai_khoan_router
 from app.routers import ton_kho as ton_kho_router
 from app.routers import bao_cao as bao_cao_router
+from app.routers import kho as kho_router
+from app.routers import import_excel as import_excel_router
+from app.routers import xuat_bao_cao as xuat_bao_cao_router
 
 app = FastAPI(
     title="Hệ thống API Quản lý Bán hàng và Tồn kho (IE221)",
@@ -27,9 +30,12 @@ app = FastAPI(
 @app.exception_handler(LoiNghiepVu)
 async def xu_ly_loi_nghiep_vu(_: Request, loi: LoiNghiepVu) -> JSONResponse:
     """Bắt tập trung các Custom Exception và trả phản hồi JSON theo mã HTTP tương ứng."""
+    noi_dung: dict[str, object] = {"detail": loi.thong_bao}
+    if loi.du_lieu_bo_sung:
+        noi_dung.update(loi.du_lieu_bo_sung)
     return JSONResponse(
         status_code=loi.ma_loi_http,
-        content={"detail": loi.thong_bao},
+        content=noi_dung,
     )
 
 
@@ -43,6 +49,9 @@ app.include_router(san_pham_router.router)
 app.include_router(ton_kho_router.router)
 app.include_router(don_hang_router.router)
 app.include_router(bao_cao_router.router)
+app.include_router(kho_router.router)
+app.include_router(import_excel_router.router)
+app.include_router(xuat_bao_cao_router.router)
 
 @app.get("/api/health", tags=["Kiểm tra hệ thống"])
 def health_check(db: Session = Depends(get_db)) -> dict[str, object]:

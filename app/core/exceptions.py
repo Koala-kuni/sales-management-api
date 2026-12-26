@@ -4,10 +4,16 @@
 class LoiNghiepVu(Exception):
     """Lớp ngoại lệ cơ sở cho toàn bộ lỗi nghiệp vụ trong hệ thống."""
 
-    def __init__(self, thong_bao: str, ma_loi_http: int = 400) -> None:
+    def __init__(
+        self,
+        thong_bao: str,
+        ma_loi_http: int = 400,
+        du_lieu_bo_sung: dict[str, object] | None = None,
+    ) -> None:
         super().__init__(thong_bao)
         self.thong_bao = thong_bao
         self.ma_loi_http = ma_loi_http
+        self.du_lieu_bo_sung = du_lieu_bo_sung
 
 
 class KhongTimThayDuLieu(LoiNghiepVu):

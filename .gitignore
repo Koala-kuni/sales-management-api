@@ -1,6 +1,13 @@
-.env
 .venv/
+venv/
 __pycache__/
 *.pyc
+*.pyo
 .pytest_cache/
+.coverage
+htmlcov/
 .vscode/
+.DS_Store
+.env
+.env.local
+*.log

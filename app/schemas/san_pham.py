@@ -50,9 +50,10 @@ class SanPhamCapNhat(_DuLieuSanPham):
 
 
 class NhapKhoYeuCau(_DuLieuSanPham):
-    """Số lượng nhập thêm phải là số nguyên dương."""
+    """Số lượng nhập thêm phải là số nguyên dương, có thể kèm ghi chú tùy chọn."""
 
     so_luong: int = Field(strict=True, gt=0, le=TON_KHO_TOI_DA)
+    ghi_chu: str | None = Field(default=None, max_length=255)
 
 
 class SanPhamPhanHoi(BaseModel):

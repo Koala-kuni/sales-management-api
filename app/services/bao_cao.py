@@ -1,11 +1,17 @@
 """Lớp dịch vụ xử lý nghiệp vụ Báo cáo & Thống kê (kế thừa DichVuCoSo)."""
 
-from datetime import date, datetime, timedelta, timezone
+from collections import defaultdict
+from datetime import date
 from typing import Literal, override
 
 from sqlalchemy import and_, case, extract, func, select
 
 from app.core.exceptions import KhongTimThayDuLieu, LoiNghiepVu
+from app.core.thoi_gian import (
+    chuyen_sang_gio_nghiep_vu,
+    kiem_tra_khoang_ngay,
+    lay_ten_mui_gio_nghiep_vu,
+)
 from app.models.ctdh import ChiTietDonHang
 from app.models.don_hang import DonHang
 from app.models.loai_sp import LoaiSP
@@ -29,26 +35,13 @@ class DichVuBaoCao(DichVuCoSo):
         tu_ngay: date | None,
         den_ngay: date | None,
     ) -> list[object]:
-        """Kiểm tra khoảng ngày hợp lệ và tạo bộ lọc theo DonHang.ngay_dh (UTC)."""
-        if tu_ngay is not None and den_ngay is not None and tu_ngay > den_ngay:
-            raise LoiNghiepVu(
-                "Ngày bắt đầu (tu_ngay) không được lớn hơn ngày kết thúc (den_ngay).",
-                ma_loi_http=400,
-            )
-
+        """Kiểm tra khoảng ngày hợp lệ theo múi giờ nghiệp vụ (Asia/Ho_Chi_Minh) và tạo điều kiện lọc UTC."""
+        moc_bat_dau, moc_ket_thuc = kiem_tra_khoang_ngay(tu_ngay, den_ngay)
         dieu_kien: list[object] = []
-        if tu_ngay is not None:
-            moc_bat_dau = datetime(
-                tu_ngay.year, tu_ngay.month, tu_ngay.day, tzinfo=timezone.utc
-            )
+        if moc_bat_dau is not None:
             dieu_kien.append(DonHang.ngay_dh >= moc_bat_dau)
-
-        if den_ngay is not None:
-            moc_ket_thuc = datetime(
-                den_ngay.year, den_ngay.month, den_ngay.day, tzinfo=timezone.utc
-            ) + timedelta(days=1)
+        if moc_ket_thuc is not None:
             dieu_kien.append(DonHang.ngay_dh < moc_ket_thuc)
-
         return dieu_kien
 
     @override
@@ -107,48 +100,79 @@ class DichVuBaoCao(DichVuCoSo):
             round(tong_doanh_thu / so_don_hoan_thanh) if so_don_hoan_thanh > 0 else 0
         )
 
-        # 2. Chi tiết doanh thu đơn COMPLETED theo từng kỳ (tương thích cả PostgreSQL & SQLite)
-        nam = extract("year", DonHang.ngay_dh)
-        thang = extract("month", DonHang.ngay_dh)
-        ngay = extract("day", DonHang.ngay_dh)
-
-        if nhom_theo == "year":
-            cac_cot_ky = [nam.label("nam")]
-            nhom_cot = [nam]
-        elif nhom_theo == "day":
-            cac_cot_ky = [nam.label("nam"), thang.label("thang"), ngay.label("ngay")]
-            nhom_cot = [nam, thang, ngay]
-        else:
-            cac_cot_ky = [nam.label("nam"), thang.label("thang")]
-            nhom_cot = [nam, thang]
-
-        cau_lenh_ky = (
-            select(
-                *cac_cot_ky,
-                func.count(DonHang.ma_dh).label("so_don_hoan_thanh"),
-                func.coalesce(func.sum(DonHang.thanh_tien), 0).label("doanh_thu"),
-            )
-            .where(DonHang.trang_thai == "COMPLETED", *dieu_kien_ngay)
-            .group_by(*nhom_cot)
-            .order_by(*nhom_cot)
-        )
-
+        # 2. Chi tiết doanh thu đơn COMPLETED theo từng kỳ theo múi giờ nghiệp vụ (độc lập timezone session PG)
+        dialect_name = self._db.bind.dialect.name if self._db.bind is not None else ""
         chi_tiet_theo_ky: list[DoanhThuTheoKyPhanHoi] = []
-        for dong in self._db.execute(cau_lenh_ky):
-            if nhom_theo == "year":
-                nhan_ky = f"{int(dong.nam):04d}"
-            elif nhom_theo == "day":
-                nhan_ky = f"{int(dong.nam):04d}-{int(dong.thang):02d}-{int(dong.ngay):02d}"
-            else:
-                nhan_ky = f"{int(dong.nam):04d}-{int(dong.thang):02d}"
 
-            chi_tiet_theo_ky.append(
-                DoanhThuTheoKyPhanHoi(
-                    ky=nhan_ky,
-                    so_don_hoan_thanh=int(dong.so_don_hoan_thanh),
-                    doanh_thu=int(round(dong.doanh_thu)),
+        if dialect_name == "postgresql":
+            ten_mui_gio = lay_ten_mui_gio_nghiep_vu()
+            thoi_gian_local = func.timezone(ten_mui_gio, DonHang.ngay_dh)
+            nam = extract("year", thoi_gian_local)
+            thang = extract("month", thoi_gian_local)
+            ngay = extract("day", thoi_gian_local)
+
+            if nhom_theo == "year":
+                cac_cot_ky = [nam.label("nam")]
+                nhom_cot = [nam]
+            elif nhom_theo == "day":
+                cac_cot_ky = [nam.label("nam"), thang.label("thang"), ngay.label("ngay")]
+                nhom_cot = [nam, thang, ngay]
+            else:
+                cac_cot_ky = [nam.label("nam"), thang.label("thang")]
+                nhom_cot = [nam, thang]
+
+            cau_lenh_ky = (
+                select(
+                    *cac_cot_ky,
+                    func.count(DonHang.ma_dh).label("so_don_hoan_thanh"),
+                    func.coalesce(func.sum(DonHang.thanh_tien), 0).label("doanh_thu"),
                 )
+                .where(DonHang.trang_thai == "COMPLETED", *dieu_kien_ngay)
+                .group_by(*nhom_cot)
+                .order_by(*nhom_cot)
             )
+
+            for dong in self._db.execute(cau_lenh_ky):
+                if nhom_theo == "year":
+                    nhan_ky = f"{int(dong.nam):04d}"
+                elif nhom_theo == "day":
+                    nhan_ky = f"{int(dong.nam):04d}-{int(dong.thang):02d}-{int(dong.ngay):02d}"
+                else:
+                    nhan_ky = f"{int(dong.nam):04d}-{int(dong.thang):02d}"
+
+                chi_tiet_theo_ky.append(
+                    DoanhThuTheoKyPhanHoi(
+                        ky=nhan_ky,
+                        so_don_hoan_thanh=int(dong.so_don_hoan_thanh),
+                        doanh_thu=int(round(dong.doanh_thu)),
+                    )
+                )
+        else:
+            # SQLite trong unit test không hỗ trợ hàm timezone(tz, ts) -> chuyển múi giờ bằng zoneinfo
+            cau_lenh_don = select(DonHang.ngay_dh, DonHang.thanh_tien).where(
+                DonHang.trang_thai == "COMPLETED", *dieu_kien_ngay
+            )
+            gom_nhom: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+            for ngay_dh_raw, thanh_tien_raw in self._db.execute(cau_lenh_don):
+                dt_local = chuyen_sang_gio_nghiep_vu(ngay_dh_raw)
+                if nhom_theo == "year":
+                    nhan_ky = f"{dt_local.year:04d}"
+                elif nhom_theo == "day":
+                    nhan_ky = f"{dt_local.year:04d}-{dt_local.month:02d}-{dt_local.day:02d}"
+                else:
+                    nhan_ky = f"{dt_local.year:04d}-{dt_local.month:02d}"
+                gom_nhom[nhan_ky][0] += 1
+                gom_nhom[nhan_ky][1] += int(round(thanh_tien_raw))
+
+            for nhan_ky in sorted(gom_nhom):
+                so_don_ky, dt_ky = gom_nhom[nhan_ky]
+                chi_tiet_theo_ky.append(
+                    DoanhThuTheoKyPhanHoi(
+                        ky=nhan_ky,
+                        so_don_hoan_thanh=so_don_ky,
+                        doanh_thu=dt_ky,
+                    )
+                )
 
         return BaoCaoDoanhThuPhanHoi(
             tu_ngay=tu_ngay,

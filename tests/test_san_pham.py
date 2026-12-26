@@ -1,21 +1,30 @@
-"""Kiểm thử sản phẩm và tồn kho trên CSDL riêng cho từng bài thử."""
+"""Kiểm thử quản lý sản phẩm, nhập kho thủ công, cảnh báo tồn thấp và giữ giá lịch sử đơn hàng."""
+
+from __future__ import annotations
+
+from sqlalchemy import event
+from sqlalchemy.dialects.postgresql import dialect
+
+from app.database import SessionLocal
+from app.models import ChiTietDonHang, DonHang
+from app.schemas.san_pham import NhapKhoYeuCau
+from app.services.san_pham import DichVuSanPham
+from tests.helpers.auth import dang_nhap
 
 
-def dang_nhap(client, vai_tro):
-    """Lấy thông tin xác thực như khi đăng nhập qua API."""
-    phan_hoi = client.post("/api/auth/login", json={
-        "ten_dang_nhap": vai_tro + "_demo", "mat_khau": "Demo21@local",
-    })
-    assert phan_hoi.status_code == 200
-    return {"Authorization": "Bearer " + phan_hoi.json()["access_token"]}
-
-
-def test_san_pham(client):
+def test_crud_tim_kiem_va_cap_nhat_san_pham(client):
+    """Kiểm thử tạo, lọc/tìm kiếm, cập nhật giá/trạng thái kinh doanh và chặn sửa tồn trực tiếp."""
     admin = dang_nhap(client, "admin")
     staff = dang_nhap(client, "staff")
     url = "/api/products"
-    sp = {"ma_sp": "A", "ten_sp": "  Bàn gỗ  ", "ma_loai_sp": "REF21",
-          "ma_ncc": "REF21", "don_gia": 50000, "ton_kho": 5}
+    sp = {
+        "ma_sp": "A",
+        "ten_sp": "  Bàn gỗ  ",
+        "ma_loai_sp": "REF21",
+        "ma_ncc": "REF21",
+        "don_gia": 50000,
+        "ton_kho": 5,
+    }
     assert client.get(url).status_code == 401
     assert client.post(url, headers=staff, json=sp).status_code == 403
     for gia in [-1, 0, 1.5, True, 10**16]:
@@ -39,8 +48,14 @@ def test_san_pham(client):
 
     url += "/A"
     assert client.put(url, headers=staff, json={"don_gia": 1}).status_code == 403
-    for sua in [{}, {"ma_sp": "B"}, {"ton_kho": 100}, {"ten_sp": " "},
-                {"don_gia": None}, {"dang_kinh_doanh": 1}]:
+    for sua in [
+        {},
+        {"ma_sp": "B"},
+        {"ton_kho": 100},
+        {"ten_sp": " "},
+        {"don_gia": None},
+        {"dang_kinh_doanh": 1},
+    ]:
         assert client.put(url, headers=admin, json=sua).status_code == 422
     sua = {"don_gia": 55000, "dang_kinh_doanh": False}
     assert client.put(url, headers=admin, json=sua | {"ma_ncc": "SAI"}).status_code == 404
@@ -48,10 +63,13 @@ def test_san_pham(client):
     assert client.put(url, headers=admin, json=sua).json() == tao.json() | sua
     assert client.get(url, headers=staff).json() == tao.json() | sua
     assert client.delete(url, headers=admin).status_code == 405
-    assert client.get("/api/products?dang_kinh_doanh=false", headers=staff).json() == [tao.json() | sua]
+    assert client.get("/api/products?dang_kinh_doanh=false", headers=staff).json() == [
+        tao.json() | sua
+    ]
 
 
-def test_nhap_va_bao_cao(client):
+def test_nhap_kho_thu_cong_va_bao_cao_ton_thap(client):
+    """Kiểm thử phân quyền, ràng buộc số lượng nhập, chống tràn số nguyên và API low-stock."""
     admin = dang_nhap(client, "admin")
     staff = dang_nhap(client, "staff")
     nhap = "/api/products/SP21/restock"
@@ -70,11 +88,8 @@ def test_nhap_va_bao_cao(client):
         assert [dong["ton_kho"] for dong in ds] == ket_qua
 
 
-def test_giu_lich_su_giao_dich(client):
-    """Đổi giá và ngừng bán không làm thay đổi giá đã lưu trong đơn hàng."""
-    from app.database import SessionLocal
-    from app.models import ChiTietDonHang, DonHang
-
+def test_doi_gia_va_ngung_ban_giu_nguyen_lich_su_don_hang(client):
+    """Đổi giá và ngừng kinh doanh sản phẩm không làm thay đổi đơn giá đã lưu trong đơn cũ."""
     with SessionLocal() as db:
         don = DonHang(ma_dh="DH01", ma_nv="NVSTAFF", thanh_tien=50000)
         don.chi_tiet.append(ChiTietDonHang(ma_sp="SP21", so_luong=1, don_gia=50000))
@@ -91,17 +106,10 @@ def test_giu_lich_su_giao_dich(client):
         assert db.get(DonHang, "DH01").thanh_tien == 50000
 
 
-def test_cau_lenh_khoa_dong(client):
-    """Kiểm tra SQL sinh cho PostgreSQL vì SQLite không thực thi FOR UPDATE."""
-    from sqlalchemy import event
-    from sqlalchemy.dialects.postgresql import dialect
-
-    from app.database import SessionLocal
-    from app.schemas.san_pham import NhapKhoYeuCau
-    from app.services.san_pham import DichVuSanPham
-
+def test_khoa_dong_for_update_khi_nhap_kho(client):
+    """Xác minh dịch vụ nhập kho sinh câu lệnh SELECT ... FOR UPDATE trên dialect PostgreSQL."""
     with SessionLocal() as db:
-        ds_sql = []
+        ds_sql: list[str] = []
 
         @event.listens_for(db, "do_orm_execute")
         def ghi_nhan_sql(trang_thai):

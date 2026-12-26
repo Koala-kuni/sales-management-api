@@ -74,11 +74,11 @@ def xem_chi_tiet_san_pham(
 )
 def tao_san_pham(
     du_lieu: SanPhamTaoMoi,
-    _: TaiKhoan = Depends(yeu_cau_admin),
+    tai_khoan: TaiKhoan = Depends(yeu_cau_admin),
     db: Session = Depends(get_db),
 ) -> SanPhamPhanHoi:
-    """Giá bán là số nguyên VNĐ dương. Tồn ban đầu mặc định bằng 0."""
-    return DichVuSanPham(db).tao_moi(du_lieu)
+    """Giá bán là số nguyên VNĐ dương. Tồn ban đầu mặc định bằng 0 và được ghi vào nhật ký kho."""
+    return DichVuSanPham(db, tai_khoan).tao_moi(du_lieu)
 
 
 @router.put(
@@ -111,8 +111,8 @@ def cap_nhat_san_pham(
 def nhap_kho(
     ma_sp: str,
     du_lieu: NhapKhoYeuCau,
-    _: TaiKhoan = Depends(yeu_cau_admin),
+    tai_khoan: TaiKhoan = Depends(yeu_cau_admin),
     db: Session = Depends(get_db),
 ) -> SanPhamPhanHoi:
-    """Cộng số lượng nhập vào số tồn hiện tại và trả lại sản phẩm."""
-    return DichVuSanPham(db).nhap_kho(ma_sp=ma_sp, du_lieu=du_lieu)
+    """Cộng số lượng nhập vào số tồn hiện tại, ghi nhật ký kho và trả lại sản phẩm."""
+    return DichVuSanPham(db, tai_khoan).nhap_kho(ma_sp=ma_sp, du_lieu=du_lieu)

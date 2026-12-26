@@ -1,4 +1,4 @@
-"""Lớp dịch vụ xử lý nghiệp vụ bán hàng và hoàn kho."""
+"""Lớp dịch vụ xử lý nghiệp vụ bán hàng và hoàn kho (tích hợp nhật ký biến động tồn kho)."""
 
 from decimal import Decimal
 from typing import override
@@ -17,11 +17,12 @@ from app.core.exceptions import (
 from app.models.ctdh import ChiTietDonHang
 from app.models.don_hang import DonHang
 from app.models.khach_hang import KhachHang
+from app.models.lich_su_kho import LichSuKho, LoaiGiaoDichKho
 from app.models.san_pham import SanPham
 from app.models.tai_khoan import TaiKhoan
 from app.schemas.don_hang import DonHangPhanHoi, DonHangTaoMoi, DonHangTomTat
-from app.schemas.san_pham import TON_KHO_TOI_DA
 from app.services.base import DichVuCoSo
+from app.services.kho import DichVuKho
 
 
 class DichVuDonHang(DichVuCoSo):
@@ -31,6 +32,7 @@ class DichVuDonHang(DichVuCoSo):
         """Dùng tài khoản do hệ thống xác thực để xác định nhân viên lập đơn."""
         super().__init__(db)
         self._tai_khoan = tai_khoan
+        self._dich_vu_kho = DichVuKho(db)
 
     def _truy_van_don_hang(self) -> Select[tuple[DonHang]]:
         """Giới hạn phạm vi xem trước khi lọc theo mã hoặc phân trang."""
@@ -75,7 +77,7 @@ class DichVuDonHang(DichVuCoSo):
 
     def _gop_san_pham(self, du_lieu: DonHangTaoMoi) -> dict[str, int]:
         """Cộng số lượng của các dòng trùng mã trước khi kiểm tra tồn kho."""
-        so_luong_theo_ma = {}
+        so_luong_theo_ma: dict[str, int] = {}
         for dong in du_lieu.chi_tiet:
             if dong.ma_sp not in so_luong_theo_ma:
                 so_luong_theo_ma[dong.ma_sp] = 0
@@ -83,18 +85,8 @@ class DichVuDonHang(DichVuCoSo):
         return so_luong_theo_ma
 
     def _khoa_san_pham(self, ds_ma_sp: list[str]) -> list[SanPham]:
-        """Khóa theo cùng thứ tự mã khi bán và khi hoàn kho để tránh chờ khóa chéo."""
-        cau_lenh = (
-            select(SanPham)
-            .where(SanPham.ma_sp.in_(ds_ma_sp))
-            .order_by(SanPham.ma_sp)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-        ds_sp = list(self._db.scalars(cau_lenh))
-        if len(ds_sp) != len(ds_ma_sp):
-            raise KhongTimThayDuLieu("Có sản phẩm không tồn tại trong đơn hàng.")
-        return ds_sp
+        """Khóa theo cùng thứ tự mã khi bán và khi hoàn kho qua DichVuKho dùng chung."""
+        return self._dich_vu_kho.khoa_nhieu_san_pham(ds_ma_sp)
 
     def _luu_don_hang(self, don_hang: DonHang) -> DonHangPhanHoi:
         """Đọc dữ liệu do CSDL sinh và kiểm tra phản hồi trước khi chốt giao dịch."""
@@ -105,7 +97,7 @@ class DichVuDonHang(DichVuCoSo):
         return phan_hoi
 
     def tao_moi(self, du_lieu: DonHangTaoMoi) -> DonHangPhanHoi:
-        """Ghi đơn, chi tiết và trừ tồn trong cùng một giao dịch."""
+        """Ghi đơn, chi tiết, trừ tồn kho và ghi nhật ký BAN_HANG trong cùng một giao dịch."""
         try:
             if du_lieu.ma_kh is not None and self._db.get(KhachHang, du_lieu.ma_kh) is None:
                 raise KhongTimThayDuLieu(f"Không tìm thấy khách hàng '{du_lieu.ma_kh}'.")
@@ -119,6 +111,7 @@ class DichVuDonHang(DichVuCoSo):
                 trang_thai="COMPLETED",
                 thanh_tien=Decimal(0),
             )
+            # Kiểm tra điều kiện kinh doanh, tồn kho và tính tổng tiền trước khi ghi
             for san_pham in ds_sp:
                 so_luong = so_luong_theo_ma[san_pham.ma_sp]
                 if not san_pham.dang_kinh_doanh:
@@ -132,12 +125,26 @@ class DichVuDonHang(DichVuCoSo):
                 )
                 don_hang_moi.chi_tiet.append(chi_tiet)
                 don_hang_moi.thanh_tien += so_luong * san_pham.don_gia
-                san_pham.ton_kho -= so_luong
 
             # NUMERIC(18, 2) lưu tối đa 16 chữ số ở phần nguyên.
             if don_hang_moi.thanh_tien >= 10**16:
                 raise LoiNghiepVu("Tổng tiền vượt giới hạn lưu trữ.", 409)
+
             self._db.add(don_hang_moi)
+            # Flush đơn hàng trước để thỏa khóa ngoại ma_dh khi ghi bảng lich_su_kho
+            self._db.flush()
+
+            for san_pham in ds_sp:
+                so_luong = so_luong_theo_ma[san_pham.ma_sp]
+                self._dich_vu_kho.thay_doi_ton_kho_trong_giao_dich(
+                    san_pham=san_pham,
+                    loai_giao_dich=LoaiGiaoDichKho.BAN_HANG,
+                    so_luong_thay_doi=-so_luong,
+                    ma_nv=self._tai_khoan.ma_nv,
+                    ma_dh=don_hang_moi.ma_dh,
+                    ghi_chu=f"Xuất bán theo đơn hàng {don_hang_moi.ma_dh}",
+                )
+
             return self._luu_don_hang(don_hang_moi)
         except IntegrityError as loi:
             self._db.rollback()
@@ -152,7 +159,7 @@ class DichVuDonHang(DichVuCoSo):
             raise
 
     def huy_don_hang(self, ma_dh: str) -> DonHangPhanHoi:
-        """Chỉ Admin được hủy, hoàn kho đúng một lần và giữ lại lịch sử đơn."""
+        """Chỉ Admin được hủy, hoàn kho đúng một lần và ghi nhật ký HOAN_HUY_DON."""
         if not self._tai_khoan.is_admin():
             raise KhongCoQuyenTruyCap("Chỉ Admin được hủy đơn hàng.")
         try:
@@ -160,19 +167,53 @@ class DichVuDonHang(DichVuCoSo):
             if don_hang.trang_thai != "COMPLETED":
                 raise LoiNghiepVu("Đơn hàng đã hủy, không thể hoàn kho lần nữa.", 409)
 
-            so_luong_theo_ma = {}
-            for dong in don_hang.chi_tiet:
-                so_luong_theo_ma[dong.ma_sp] = dong.so_luong
+            so_luong_theo_ma = {dong.ma_sp: dong.so_luong for dong in don_hang.chi_tiet}
+
+            # Chỉ cho phép hủy và hoàn kho tự động khi có đầy đủ lịch sử xuất kho BAN_HANG khớp từng SP
+            cau_lenh_xuat = (
+                select(
+                    LichSuKho.ma_sp,
+                    func.coalesce(func.sum(-LichSuKho.so_luong_thay_doi), 0).label("tong_da_xuat"),
+                )
+                .where(
+                    LichSuKho.ma_dh == don_hang.ma_dh,
+                    LichSuKho.loai_giao_dich == LoaiGiaoDichKho.BAN_HANG.value,
+                )
+                .group_by(LichSuKho.ma_sp)
+            )
+            da_xuat_theo_ma = {
+                dong.ma_sp: int(dong.tong_da_xuat) for dong in self._db.execute(cau_lenh_xuat)
+            }
+            if not da_xuat_theo_ma or da_xuat_theo_ma != so_luong_theo_ma:
+                raise LoiNghiepVu(
+                    "Không thể hủy đơn hàng do không có đầy đủ lịch sử xuất kho tương ứng. "
+                    "Đây có thể là đơn hàng được nhập từ dữ liệu lịch sử.",
+                    409,
+                )
+
             ds_sp = self._khoa_san_pham(list(so_luong_theo_ma))
             for san_pham in ds_sp:
-                ton_moi = san_pham.ton_kho + so_luong_theo_ma[san_pham.ma_sp]
-                if ton_moi > TON_KHO_TOI_DA:
-                    raise LoiNghiepVu("Hoàn hàng làm tồn kho vượt giới hạn lưu trữ.", 409)
-                san_pham.ton_kho = ton_moi
+                so_luong = so_luong_theo_ma[san_pham.ma_sp]
+                self._dich_vu_kho.thay_doi_ton_kho_trong_giao_dich(
+                    san_pham=san_pham,
+                    loai_giao_dich=LoaiGiaoDichKho.HOAN_HUY_DON,
+                    so_luong_thay_doi=so_luong,
+                    ma_nv=self._tai_khoan.ma_nv,
+                    ma_dh=don_hang.ma_dh,
+                    ghi_chu=f"Hoàn kho do hủy đơn hàng {don_hang.ma_dh}",
+                )
 
             don_hang.trang_thai = "CANCELLED"
             don_hang.ngay_huy = func.now()
             return self._luu_don_hang(don_hang)
+        except IntegrityError as loi:
+            self._db.rollback()
+            ma_loi = getattr(loi.orig, "sqlstate", None)
+            if ma_loi == "23505":
+                raise LoiNghiepVu(
+                    "Đơn hàng đã được hoàn kho trước đó, không thể hoàn kho lần nữa.", 409
+                ) from loi
+            raise
         except (LoiNghiepVu, SQLAlchemyError, ValueError):
             self._db.rollback()
             raise
