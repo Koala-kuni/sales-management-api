@@ -8,7 +8,6 @@ import {
   time,
   url,
   query,
-  state,
   admin,
   api,
   btn,
@@ -20,36 +19,7 @@ import {
   bind,
   modal,
   notify,
-  once,
 } from './core.js';
-
-const captions = {
-  so_luong_nhap: 'Số lượng nhập',
-  ton_du_kien: 'Tồn dự kiến',
-  dang_kinh_doanh: 'Đang bán',
-  ma_sp: 'Mã hàng',
-  ten_sp: 'Sản phẩm',
-  ma_loai_sp: 'Mã loại',
-  ma_ncc: 'Nhà cung cấp',
-  don_gia: 'Đơn giá',
-  ton_kho: 'Tồn kho',
-  so_luong: 'Số lượng',
-  ghi_chu: 'Ghi chú',
-  dong: 'Dòng',
-  cot: 'Cột',
-  nguyen_nhan: 'Nguyên nhân',
-  gia_tri: 'Giá trị',
-  ton_truoc: 'Tồn trước',
-  ton_sau: 'Tồn sau',
-};
-
-function excelTable(rows) {
-  const keys = Object.keys(rows[0] || {});
-  return table(
-    keys.map((k) => captions[k] || k.replaceAll('_', ' ')),
-    rows.map((r) => keys.map((k) => esc(r[k]))),
-  );
-}
 
 function fmtSize(bytes) {
   if (!bytes) return '0 B';
@@ -103,14 +73,29 @@ function renderSuperstoreSummaryCards(tk) {
   );
 }
 
+function renderErrorsTable(list) {
+  return table(
+    ['Sheet', 'Dòng', 'Cột', 'Giá trị', 'Nguyên nhân'],
+    list.slice(0, 50).map((e) => [
+      esc(e.sheet || '—'),
+      e.dong != null ? num(e.dong) : '—',
+      esc(e.cot || '—'),
+      esc(e.gia_tri ?? '—'),
+      esc(e.nguyen_nhan),
+    ]),
+  );
+}
+
 export function imports(view) {
-  const allowSuperstore = admin() && Boolean(state.env?.superstore_import_enabled);
-  let activeTab = allowSuperstore ? 'superstore' : 'regular';
+  if (!admin()) {
+    view.innerHTML = empty('Chỉ Quản trị viên (Admin) được phép thực hiện Import Dataset Superstore.');
+    return;
+  }
+
   let offset = 0,
     rows = [],
     rev = 0;
 
-  // Trạng thái riêng cho chức năng Import Dataset Superstore
   let ssPreview = null;
   let ssResult = null;
   let ssExistingBatch = null;
@@ -121,48 +106,17 @@ export function imports(view) {
 
   view.innerHTML =
     title(
-      'Nhập Excel',
-      allowSuperstore
-        ? '<div class="row wrap">' +
-            btn('tab:superstore', 'Import Dataset Superstore', 'Sheet', 'pill active') +
-            btn('tab:regular', 'Nhập hàng & Sản phẩm mới', 'Package', 'pill') +
-            '</div>'
-        : '',
-      allowSuperstore
-        ? 'Môi trường Superstore: hỗ trợ nạp trực tiếp Dataset_Superstore.xlsx hoặc nhập lô sản phẩm/tồn kho.'
-        : 'Tải mẫu, điền dữ liệu rồi kiểm tra trước khi xác nhận.',
+      'Import Dataset Superstore',
+      '',
+      'Tải lên file Dataset_Superstore.xlsx, kiểm tra và xem trước thống kê trước khi xác nhận nhập vào PostgreSQL.',
     ) +
-    '<div id="ss-panel" class="stack"' +
-    (allowSuperstore ? '' : ' hidden') +
-    '></div>' +
-    '<section id="reg-panel" class="stack"' +
-    (allowSuperstore ? ' hidden' : '') +
-    '><form id="reg-form" class="box stack"><div class="between wrap"><h2>Nhập theo lô</h2>' +
-    btn('template', 'Tải tệp mẫu', 'FileDown', 'link') +
-    '</div><div class="row wrap">' +
-    '<select aria-label="Loại lô" name="kind"><option value="restock">Nhập thêm hàng</option><option value="products">Tạo sản phẩm mới</option></select><input class="grow" name="file" type="file" accept=".xlsx" required><button type="submit" class="primary">' +
-    icon('Sheet') +
-    ' Xem trước</button></div><p class="error"></p></form>' +
-    '<div class="box"><h2>Lịch sử nhập</h2><div id="lots"></div></div></section>';
+    '<div class="stack"><div id="ss-panel" class="stack"></div>' +
+    '<div class="box"><h2>Lịch sử Import Superstore</h2><div id="lots">Đang tải…</div></div></div>';
 
-  const form = $('#reg-form', view),
-    out = $('#lots', view),
-    ssPanel = $('#ss-panel', view),
-    regPanel = $('#reg-panel', view);
-
-  function syncTabs() {
-    if (!allowSuperstore) return;
-    ssPanel.hidden = activeTab !== 'superstore';
-    regPanel.hidden = activeTab !== 'regular';
-    view.querySelectorAll('[data-act^="tab:"]').forEach((el) => {
-      el.classList.toggle('active', el.dataset.act === 'tab:' + activeTab);
-    });
-  }
+  const ssPanel = $('#ss-panel', view),
+    out = $('#lots', view);
 
   function renderSuperstore() {
-    if (!allowSuperstore) return;
-
-    // 1. Đã hoàn tất xác nhận ngay trong phiên này
     if (ssResult) {
       const tk = ssResult.thong_ke;
       ssPanel.innerHTML =
@@ -202,20 +156,19 @@ export function imports(view) {
       return;
     }
 
-    // 2. Database Superstore đã từng nhập Dataset Superstore trước đó -> khóa không cho nhập trùng
     if (ssExistingBatch) {
       ssPanel.innerHTML =
         '<div class="box stack">' +
         '<div class="between wrap"><h2>' +
-        badge('Đã có dữ liệu Superstore') +
-        ' Dataset Superstore đã được nhập</h2><span class="sub">Mã lô: <b>' +
+        badge('Đã nhập dữ liệu') +
+        ' Dataset Superstore đã được nhập vào hệ thống</h2><span class="sub">Mã lô: <b>' +
         esc(ssExistingBatch.ma_lo) +
         '</b></span></div>' +
-        '<p>Cơ sở dữ liệu Superstore đã được nạp đầy đủ dữ liệu từ tệp <b>' +
+        '<p>Cơ sở dữ liệu đã được nạp đầy đủ dữ liệu từ tệp <b>' +
         esc(ssExistingBatch.ten_file) +
         '</b> lúc ' +
         (ssExistingBatch.ngay_xac_nhan ? time(ssExistingBatch.ngay_xac_nhan) : time(ssExistingBatch.ngay_tao)) +
-        '. Hệ thống khóa chức năng tải lên lại để tránh trùng lặp hoặc ghi đè dữ liệu.</p>' +
+        '. Chức năng tải lên lại được khóa tự động để ngăn nhập trùng hoặc ghi đè dữ liệu nghiệp vụ.</p>' +
         '<div class="row wrap">' +
         '<a href="#home" class="btn primary">' +
         icon('LayoutDashboard') +
@@ -234,13 +187,11 @@ export function imports(view) {
       return;
     }
 
-    // 3. Màn hình tải file + xem trước (Preview) & xác nhận (Confirm)
     let html =
       '<form id="ss-form" class="box stack">' +
-      '<div class="between wrap"><div><h2>Import Dataset Superstore (.xlsx)</h2>' +
-      '<p class="sub">Tải lên tệp chuẩn <code>data/Dataset_Superstore.xlsx</code> gồm 6 sheet bắt buộc: ' +
+      '<div><h2>Tải lên file Dataset Superstore (.xlsx)</h2>' +
+      '<p class="sub">Yêu cầu file <code>data/Dataset_Superstore.xlsx</code> gồm đủ 6 sheet chuẩn: ' +
       '<b>Orders, LoaiSP, NhanVien, SanPham, KhachHang, DonHang</b> (tối đa 25 MB, quy đổi 1 USD = 26.000 ₫).</p></div>' +
-      '<span class="env-badge env-superstore">CHỈ MÔI TRƯỜNG SUPERSTORE</span></div>' +
       '<div class="row wrap">' +
       '<input id="ss-file" class="grow" name="file" type="file" accept=".xlsx" required' +
       (ssBusy ? ' disabled' : '') +
@@ -266,16 +217,7 @@ export function imports(view) {
         ? '<div><h3>Chi tiết lỗi phát hiện (' +
           num(ssErrorList.length) +
           ')</h3>' +
-          table(
-            ['Sheet', 'Dòng', 'Cột', 'Giá trị', 'Nguyên nhân'],
-            ssErrorList.slice(0, 50).map((e) => [
-              esc(e.sheet || '—'),
-              e.dong != null ? num(e.dong) : '—',
-              esc(e.cot || '—'),
-              esc(e.gia_tri ?? '—'),
-              esc(e.nguyen_nhan),
-            ]),
-          ) +
+          renderErrorsTable(ssErrorList) +
           '</div>'
         : '') +
       '</form>';
@@ -325,7 +267,10 @@ export function imports(view) {
         '</b> · SHA-256: <code>' +
         esc(ssPreview.ma_bam_file.slice(0, 12)) +
         '…</code> · Dữ liệu nghiệp vụ chưa bị thay đổi.</p></div>' +
-        badge(ssPreview.co_the_xac_nhan ? 'Hợp lệ · Sẵn sàng xác nhận' : 'Không thể xác nhận', !ssPreview.co_the_xac_nhan) +
+        badge(
+          ssPreview.co_the_xac_nhan ? 'Hợp lệ · Sẵn sàng xác nhận' : 'Không thể xác nhận',
+          !ssPreview.co_the_xac_nhan,
+        ) +
         '</div>' +
         renderSuperstoreSummaryCards(tk) +
         '<div class="row wrap">' +
@@ -413,9 +358,8 @@ export function imports(view) {
   }
 
   async function checkExistingSuperstore() {
-    if (!allowSuperstore) return;
     try {
-      const confirmed = await api('imports?loai_import=SUPERSTORE&trang_thai=CONFIRMED&gioi_han=1');
+      const confirmed = await api('imports?trang_thai=CONFIRMED&gioi_han=1');
       ssExistingBatch = confirmed[0] || null;
     } catch {
       ssExistingBatch = null;
@@ -431,16 +375,10 @@ export function imports(view) {
       rows = data.slice(0, 15);
       out.innerHTML =
         table(
-          ['Tệp', 'Loại', 'Ngày tạo', 'Số dòng', 'Trạng thái', ''],
+          ['Mã lô', 'Tệp', 'Ngày tạo', 'Số bản ghi', 'Trạng thái', ''],
           rows.map((r, i) => [
+            '<b>' + esc(r.ma_lo) + '</b>',
             esc(r.ten_file),
-            esc(
-              {
-                NHAP_THEM_HANG: 'Nhập kho',
-                TAO_SAN_PHAM: 'Sản phẩm mới',
-                SUPERSTORE: 'Superstore',
-              }[r.loai_import] || r.loai_import,
-            ),
             time(r.ngay_tao),
             num(r.tong_so_dong),
             badge(
@@ -449,73 +387,40 @@ export function imports(view) {
             ),
             btn('lot:' + i, 'Chi tiết', '', 'link'),
           ]),
+          'Chưa có lịch sử Import Superstore',
         ) + pager(offset, data.length > 15);
     } catch (e) {
       out.innerHTML = empty(e.message);
     }
   }
 
-  function preview(r) {
-    const isSS = r.loai_import === 'SUPERSTORE';
-    const pending = r.trang_thai === 'PREVIEW' && !isSS;
+  function showLotDetail(r) {
     let bodyHtml =
-      '<div class="stack"><p>' +
+      '<div class="stack"><p>Tệp <b>' +
       esc(r.ten_file) +
-      ' · ' +
+      '</b> · ' +
       num(r.so_dong_hop_le) +
       '/' +
       num(r.tong_so_dong) +
-      ' dòng hợp lệ</p>' +
-      (r.danh_sach_loi?.length ? excelTable(r.danh_sach_loi) : '');
+      ' bản ghi hợp lệ' +
+      (r.ngay_xac_nhan ? ' · Xác nhận lúc ' + time(r.ngay_xac_nhan) : '') +
+      '</p>';
 
-    if (isSS && r.du_lieu_xem_truoc?.[0]?.thong_ke) {
-      bodyHtml += renderSuperstoreStatsTable(r.du_lieu_xem_truoc[0].thong_ke);
-    } else if (r.du_lieu_xem_truoc?.length) {
-      bodyHtml += excelTable(r.du_lieu_xem_truoc);
+    if (r.danh_sach_loi?.length) {
+      bodyHtml += '<h3>Danh sách lỗi (' + num(r.danh_sach_loi.length) + ')</h3>' + renderErrorsTable(r.danh_sach_loi);
     }
-    if (pending) bodyHtml += btn('confirm', 'Xác nhận nhập kho', 'Check', 'primary');
+    const tk = r.ket_qua_thuc_thi?.[0]?.thong_ke || r.du_lieu_xem_truoc?.[0]?.thong_ke;
+    if (tk) {
+      bodyHtml += renderSuperstoreSummaryCards(tk) + renderSuperstoreStatsTable(tk);
+    }
     bodyHtml += '</div>';
-
-    const m = modal('Lô ' + r.ma_lo, bodyHtml);
-    if (pending)
-      $('[data-act=confirm]', m).onclick = once(async () => {
-        await api('imports/' + url(r.ma_lo) + '/confirm', 'POST', {
-          ma_bam_file: r.ma_bam_file,
-          ma_phien_preview: r.ma_phien_preview,
-        });
-        m.close();
-        form.reset();
-        notify('Đã nhập dữ liệu');
-        load();
-      });
+    modal('Lô Superstore ' + r.ma_lo, bodyHtml);
   }
 
-  form.onsubmit = once(async () => {
-    const body = new FormData(form),
-      path = 'imports/' + form.kind.value + '/preview';
-    body.delete('kind');
-    $('.error', form).textContent = '';
-    try {
-      preview(await api(path, 'POST', body));
-    } catch (e) {
-      $('.error', form).textContent = e.message;
-    } finally {
-      offset = 0;
-      load();
-    }
-  });
-
   bind(view, async (a) => {
-    if (a.startsWith('tab:')) {
-      activeTab = a.split(':')[1];
-      syncTabs();
-      return;
-    }
-    if (a === 'template')
-      return api('imports/templates/' + form.kind.value, 'GET', null, 'mau-' + form.kind.value);
-    if (a.startsWith('lot:')) return preview(await api('imports/' + url(rows[a.split(':')[1]].ma_lo)));
+    if (a.startsWith('lot:')) return showLotDetail(await api('imports/' + url(rows[a.split(':')[1]].ma_lo)));
     if (a === 'ss-detail-existing' && ssExistingBatch) {
-      return preview(await api('imports/' + url(ssExistingBatch.ma_lo)));
+      return showLotDetail(await api('imports/' + url(ssExistingBatch.ma_lo)));
     }
     if (a.startsWith('ss-sample:')) {
       ssSampleTab = a.split(':')[1];
@@ -554,8 +459,7 @@ export function imports(view) {
     load();
   });
 
-  syncTabs();
-  if (allowSuperstore) checkExistingSuperstore();
+  checkExistingSuperstore();
   load();
 }
 

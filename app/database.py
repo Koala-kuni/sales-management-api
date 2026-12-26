@@ -1,4 +1,4 @@
-"""Module quản lý kết nối PostgreSQL trên Neon và cấp phiên SQLAlchemy."""
+"""Module quản lý kết nối PostgreSQL Local và cấp phiên SQLAlchemy."""
 
 from collections.abc import Generator
 
@@ -32,14 +32,14 @@ def get_db() -> Generator[Session, None, None]:
 
 
 def khoi_tao_csdl() -> None:
-    """Tạo các bảng trên PostgreSQL (Neon) nếu chưa tồn tại."""
+    """Tạo đầy đủ 10 bảng trên PostgreSQL Local nếu chưa tồn tại."""
     # Import package models để đăng ký tất cả lớp kế thừa Base vào metadata
     import app.models  # noqa: F401
 
     try:
         ds_bang = list(Base.metadata.tables.keys())
         Base.metadata.create_all(bind=engine)
-        print(f"Khởi tạo các bảng trên PostgreSQL (Neon) thành công: {ds_bang}")
+        print(f"Khởi tạo các bảng trên PostgreSQL thành công: {ds_bang}")
     except SQLAlchemyError as loi:
         print(f"Lỗi khi khởi tạo cơ sở dữ liệu: {loi}")
         raise

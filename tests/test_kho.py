@@ -318,37 +318,6 @@ def test_ban_hang_lan_dau_tu_ghi_ton_dau(client):
     ]
 
 
-def test_nhap_excel_lan_dau_tu_ghi_ton_dau(client):
-    """Sản phẩm chưa có lịch sử, nhập Excel lần đầu phải tự ghi TON_DAU trước NHAP_EXCEL."""
-    admin = dang_nhap(client, "admin")
-    tao_sp_truc_tiep_db("SP-L4-26", 12)
-
-    file_bytes = tao_bytes_xlsx(["ma_sp", "so_luong_nhap"], [["SP-L4-26", 5]])
-    r_prev = client.post(
-        "/api/imports/restock/preview",
-        headers=admin,
-        data={"ma_lo": "LO-L4-26"},
-        files={"file": ("l4_26.xlsx", file_bytes, MIME_XLSX)},
-    )
-    assert r_prev.status_code == 200
-    prev = r_prev.json()
-    r_conf = client.post(
-        "/api/imports/LO-L4-26/confirm",
-        headers=admin,
-        json={"ma_bam_file": prev["ma_bam_file"], "ma_phien_preview": prev["ma_phien_preview"]},
-    )
-    assert r_conf.status_code == 200, r_conf.text
-
-    card = client.get("/api/inventory/products/SP-L4-26/card", headers=admin).json()
-    assert [
-        (g["loai_giao_dich"], g["ton_truoc"], g["so_luong_thay_doi"], g["ton_sau"])
-        for g in card["lich_su"]
-    ] == [
-        ("TON_DAU", 0, 12, 12),
-        ("NHAP_EXCEL", 12, 5, 17),
-    ]
-
-
 def test_dieu_chinh_kiem_ke_va_ton_dau_bang_0(client):
     """Điều chỉnh kiểm kê phải tự ghi TON_DAU trước DIEU_CHINH, kể cả khi số dư đầu bằng 0."""
     admin = dang_nhap(client, "admin")

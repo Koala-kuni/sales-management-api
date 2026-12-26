@@ -9,8 +9,6 @@ import {
   query,
   state,
   admin,
-  isSuperstore,
-  loadEnv,
   api,
   btn,
   badge,
@@ -36,33 +34,13 @@ const pages = [
   ['suppliers', 'Nhà cung cấp', 'Truck'],
   ['inventory', 'Quản lý kho', 'Warehouse', true],
   ['history', 'Nhật ký kho', 'History', true],
-  ['imports', 'Nhập Excel', 'Sheet', true],
+  ['imports', 'Import Superstore', 'Sheet', true],
   ['reports', 'Báo cáo', 'ChartColumnBig', true],
   ['employees', 'Nhân viên', 'UserRoundCog', true],
   ['accounts', 'Tài khoản', 'LockKeyhole', true],
 ];
 const groups = { pos: 'Bán hàng', products: 'Hàng hóa', reports: 'Quản trị' };
 const app = $('#app');
-
-function envBadgeHtml() {
-  return isSuperstore()
-    ? '<span class="env-badge env-superstore">SUPERSTORE</span>'
-    : '<span class="env-badge env-demo">DEMO</span>';
-}
-
-function peerLinkHtml() {
-  const peerUrl = isSuperstore()
-    ? state.env?.peer_urls?.demo || 'http://127.0.0.1:8000/'
-    : state.env?.peer_urls?.superstore || 'http://127.0.0.1:8001/';
-  const label = isSuperstore() ? 'Mở Demo (8000) ↗' : 'Mở Superstore (8001) ↗';
-  return (
-    '<a href="' +
-    esc(peerUrl) +
-    '" class="env-link hide-small" target="_blank" rel="noopener">' +
-    esc(label) +
-    '</a>'
-  );
-}
 
 function todayISO() {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
@@ -75,10 +53,7 @@ function shiftDaysISO(daysAgo) {
 }
 
 function defaultDashboardFilter() {
-  if (isSuperstore()) {
-    return { preset: 'all', tu_ngay: '', den_ngay: '', nhom_theo: 'year' };
-  }
-  return { preset: '7d', tu_ngay: shiftDaysISO(6), den_ngay: todayISO(), nhom_theo: 'day' };
+  return { preset: 'all', tu_ngay: '', den_ngay: '', nhom_theo: 'year' };
 }
 
 function login() {
@@ -88,26 +63,16 @@ function login() {
     '<div><h1>Quản lý cửa hàng<br>từ một nơi.</h1><p>Bán hàng, theo dõi tồn kho và xem doanh thu.</p></div><img src="/ui/store.svg" alt=""></div>' +
     '<form class="stack">' +
     brand +
-    '<div><div class="between wrap"><h1>Đăng nhập</h1><span id="login-env"></span></div><p class="sub">Sử dụng tài khoản được cấp cho cửa hàng.</p></div>' +
+    '<div><h1>Đăng nhập</h1><p class="sub">Sử dụng tài khoản được cấp cho cửa hàng.</p></div>' +
     '<label>Tên đăng nhập<input name="ten" placeholder="Tên đăng nhập" autocomplete="username" required autofocus></label>' +
     '<label>Mật khẩu<input type="password" name="pass" placeholder="Nhập mật khẩu" autocomplete="current-password" required></label>' +
     '<p class="error" role="alert"></p><button type="submit" class="primary">Đăng nhập ' +
     icon('ArrowRight') +
     '</button><small id="status"></small></form></div>';
   const status = $('#status');
-  const loginEnv = $('#login-env');
-  loadEnv().then((res) => {
-    if (res.ok) {
-      loginEnv.innerHTML = envBadgeHtml();
-      status.innerHTML =
-        badge('Hệ thống sẵn sàng') +
-        (isSuperstore()
-          ? ' <span class="sub">· Môi trường Superstore độc lập (cổng 8001)</span>'
-          : ' <span class="sub">· Môi trường Demo (cổng 8000)</span>');
-    } else {
-      status.textContent = 'Chưa kết nối được cơ sở dữ liệu.';
-    }
-  });
+  api('health')
+    .then(() => (status.innerHTML = badge('Hệ thống sẵn sàng')))
+    .catch(() => (status.textContent = 'Chưa kết nối được cơ sở dữ liệu.'));
   $('form').onsubmit = once(async function () {
     try {
       const result = await api('auth/login', 'POST', {
@@ -150,10 +115,7 @@ function shell() {
     icon('PanelLeft') +
     '</button><b class="row hide-small">' +
     icon('Store') +
-    ' Cửa hàng IE221</b>' +
-    envBadgeHtml() +
-    peerLinkHtml() +
-    '</div>' +
+    ' Cửa hàng IE221</b></div>' +
     '<div class="row"><a href="#pos" class="btn primary" id="bar-pos-btn">' +
     icon('Plus') +
     ' Bán hàng</a><div class="person"><div class="avatar">' +
@@ -193,7 +155,7 @@ function route() {
   const page =
     pages.find((p) => p[0] === location.hash.slice(1) && (!p[3] || admin())) || pages[admin() ? 0 : 1];
   const [id, name] = page;
-  document.title = name + ' · Mây POS' + (isSuperstore() ? ' (Superstore)' : '');
+  document.title = name + ' · Mây POS';
   const barPosBtn = $('#bar-pos-btn');
   if (barPosBtn) barPosBtn.hidden = id === 'pos';
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('current', a.hash === '#' + id));
@@ -289,10 +251,9 @@ async function dashboard(view) {
     ['Đơn đã hủy', num(r.so_don_da_huy), 'History'],
   ];
 
-  const emptyChartCta =
-    isSuperstore() && !orders.length
-      ? '<a class="btn primary" href="#imports">' + icon('Sheet') + ' Import Dataset Superstore →</a>'
-      : '<a class="btn link" href="#pos">Tạo đơn hàng →</a>';
+  const emptyChartCta = !orders.length
+    ? '<a class="btn primary" href="#imports">' + icon('Sheet') + ' Import Dataset Superstore →</a>'
+    : '<a class="btn link" href="#pos">Tạo đơn hàng →</a>';
 
   view.innerHTML =
     title('Tổng quan', btn('refresh', 'Làm mới', 'RefreshCw'), rangeSubtitle) +
@@ -437,8 +398,8 @@ async function dashboard(view) {
       } else if (preset === 'custom') {
         state.dashboardFilter = {
           preset: 'custom',
-          tu_ngay: f.tu_ngay || (isSuperstore() ? '2011-01-01' : shiftDaysISO(29)),
-          den_ngay: f.den_ngay || (isSuperstore() ? '2014-12-31' : todayISO()),
+          tu_ngay: f.tu_ngay || '2011-01-01',
+          den_ngay: f.den_ngay || '2014-12-31',
           nhom_theo: f.nhom_theo || 'month',
         };
       }
@@ -460,20 +421,17 @@ async function dashboard(view) {
   });
 }
 
-(async function boot() {
-  await loadEnv();
-  if (sessionStorage.getItem('mayToken')) {
-    api('auth/me')
-      .then((user) => {
-        state.user = user;
-        state.dashboardFilter = defaultDashboardFilter();
-        shell();
-      })
-      .catch(() => {
-        sessionStorage.removeItem('mayToken');
-        login();
-      });
-  } else {
-    login();
-  }
-})();
+if (sessionStorage.getItem('mayToken')) {
+  api('auth/me')
+    .then((user) => {
+      state.user = user;
+      state.dashboardFilter = defaultDashboardFilter();
+      shell();
+    })
+    .catch(() => {
+      sessionStorage.removeItem('mayToken');
+      login();
+    });
+} else {
+  login();
+}

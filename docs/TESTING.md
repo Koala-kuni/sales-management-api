@@ -1,58 +1,54 @@
 # Hướng dẫn Kiểm thử – Hệ thống Quản lý Bán hàng và Tồn kho (IE221)
 
-Tài liệu hướng dẫn chạy bộ kiểm thử tự động (`pytest`), kiểm thử đồng thời trên PostgreSQL và kiểm thử thủ công/demo bằng Postman Collection.
+Tài liệu hướng dẫn chạy bộ kiểm thử tự động (`pytest`) trên SQLite & PostgreSQL Local độc lập và kiểm thử API/Demo bằng Postman Collection tổng hợp.
 
 ---
 
 ## 1. Chiến lược kiểm thử
 
-Bộ kiểm thử được tổ chức theo chức năng nghiệp vụ trong thư mục `tests/`:
-
-- **Unit & API test (SQLite độc lập):** Chạy nhanh mọi luồng nghiệp vụ, xác thực, phân quyền, kiểm tra dữ liệu, import/export Excel và kịch bản tổng tồn 41.
-- **Integration & Concurrency test (PostgreSQL local độc lập):** Kiểm chứng đầy đủ `SELECT ... FOR UPDATE`, tranh chấp đồng thời giữa mua/hủy/nhập/preview/confirm, múi giờ session PostgreSQL, CHECK constraint và chuỗi CLI script.
-- **Postman Collection tổng hợp:** `postman/Sales_Management_API.postman_collection.json` bao phủ 100% (59/59) endpoint nghiệp vụ kèm kịch bản **DEMO – Tổng tồn 41 (21 bước)** ở Folder 15 và kịch bản **Import Superstore** độc lập ở Folder 16.
+- **Unit & API test (SQLite trong RAM):** Chạy nhanh toàn bộ luồng xác thực, phân quyền, CRUD, tồn kho, Import Superstore, Export Excel, kiểm tra 55 API OpenAPI, Frontend và mô phỏng 2 kịch bản Postman.
+- **Integration, Migration & Concurrency test (PostgreSQL 16 Local độc lập):** Mỗi ca kiểm thử tạo 1 schema tạm riêng và tự xóa trong `finally`, tuyệt đối không chạm dữ liệu database thật; kiểm chứng đầy đủ `SELECT ... FOR UPDATE`, tranh chấp đồng thời (mua/hủy đơn, nhập kho, Superstore preview/confirm), múi giờ PostgreSQL và CHECK constraint.
+- **Postman Collection tổng hợp:** `postman/Sales_Management_API.postman_collection.json` (Base URL duy nhất `http://127.0.0.1:8000`, **17 folder**, **90 request**, bao phủ **55/55 – 100%** endpoint nghiệp vụ).
 
 ---
 
 ## 2. Chạy kiểm thử tự động bằng `pytest`
 
-### 2.1. Chạy trên SQLite độc lập (mặc định)
+### 2.1. Thu thập và chạy trên SQLite độc lập
 
 ```bash
-# Kiểm tra danh sách toàn bộ test được thu thập
-python -m pytest --collect-only -q
+# Kiểm tra danh sách test được thu thập
+.venv/bin/python -m pytest --collect-only -q
 
-# Chạy toàn bộ test (các test chuyên biệt PostgreSQL tự động skip)
-python -m pytest -v
+# Chạy toàn bộ test trên SQLite (các test chuyên biệt PostgreSQL tự động skip)
+.venv/bin/python -m pytest -v
 ```
 
-### 2.2. Chạy theo từng module nghiệp vụ
+### 2.2. Chạy theo từng nhóm chức năng
 
 ```bash
-python -m pytest tests/test_auth.py -v
-python -m pytest tests/test_kho.py -v
-python -m pytest tests/test_don_hang.py -v
-python -m pytest tests/test_import_excel.py tests/test_superstore_import.py -v
-python -m pytest tests/test_bao_cao.py tests/test_export_excel.py -v
-python -m pytest tests/test_migration.py -v
-python -m pytest tests/test_integration.py tests/test_postman.py -v
+.venv/bin/python -m pytest tests/test_auth.py tests/test_frontend.py -v
+.venv/bin/python -m pytest tests/test_kho.py tests/test_don_hang.py -v
+.venv/bin/python -m pytest tests/test_import_excel.py tests/test_superstore_import.py -v
+.venv/bin/python -m pytest tests/test_bao_cao.py tests/test_export_excel.py -v
+.venv/bin/python -m pytest tests/test_migration.py tests/test_integration.py tests/test_postman.py -v
 ```
 
-### 2.3. Chạy đầy đủ trên PostgreSQL local độc lập
+### 2.3. Chạy đầy đủ 100% test trên PostgreSQL Local độc lập
 
-Cung cấp đường dẫn thư mục Unix socket của instance PostgreSQL thử nghiệm qua biến `TV2_TEST_PG_SOCKET` (mỗi test tự động tạo một schema riêng và xóa sạch sau khi kết thúc, không ảnh hưởng database demo):
-
-```bash
-TV2_TEST_PG_SOCKET=/tmp/pg_test_socket python -m pytest -v
-```
-
-### 2.4. Chạy lặp kiểm thử đồng thời (Concurrency)
+Có thể truyền biến `TEST_PG_URL` (TCP tới container/instance PostgreSQL thử nghiệm) hoặc `TV2_TEST_PG_SOCKET` (Unix socket):
 
 ```bash
-for i in $(seq 1 20); do
-  echo "=== Vòng $i ==="
-  TV2_TEST_PG_SOCKET=/tmp/pg_test_socket python -m pytest tests/test_concurrency.py -q || break
-done
+# Cách 1: Dùng container PostgreSQL 16 tạm hoàn toàn cô lập (khuyến nghị)
+docker run --rm -d --name ie221-pg-pytest -p 127.0.0.1:5439:5432 \
+  -e POSTGRES_USER=tv2 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16
+
+TEST_PG_URL="postgresql+psycopg://tv2@127.0.0.1:5439/postgres" .venv/bin/python -m pytest -v
+
+docker rm -f ie221-pg-pytest
+
+# Cách 2: Dùng Unix socket PostgreSQL thử nghiệm
+TV2_TEST_PG_SOCKET=/path/to/pg_socket .venv/bin/python -m pytest -v
 ```
 
 ---
@@ -61,92 +57,68 @@ done
 
 ### 3.1. Import Collection và cấu hình Working Directory
 
-1. Khởi chạy API trên database demo:
+1. Khởi chạy ứng dụng duy nhất tại cổng `8000`:
    ```bash
-   python -m app.database
-   python -m scripts.migrate
-   python -m scripts.seed_demo
-   uvicorn app.main:app --reload
+   ./scripts/run.sh
    ```
-2. Mở Postman -> **Import** -> chọn `postman/Sales_Management_API.postman_collection.json`.
-3. Vào **Settings -> General -> Working Directory** và chọn thư mục gốc `sales-management-api/` để các request upload Excel nhận đúng đường dẫn tương đối `data/samples/import/...`.
+2. Mở Postman → **Import** → chọn `postman/Sales_Management_API.postman_collection.json`.
+3. Vào **Settings → General → Working Directory** và chọn thư mục gốc `sales-management-api/` để các request upload Excel nhận đúng đường dẫn `data/Dataset_Superstore.xlsx` và `data/samples/import/mau_sai_cau_truc_cot.xlsx`.
 
-### 3.2. Biến Collection quan trọng
-
-Collection sử dụng **Collection Variables** (không cần file Environment riêng):
+### 3.2. Biến Collection chính
 
 - `baseUrl`: `http://127.0.0.1:8000`
 - `adminUsername` / `adminPassword`: `admin_01` / `Admin@123`
 - `staffUsername` / `staffPassword`: `staff_01` / `Staff@123`
-- `adminToken`, `staffToken`: để trống mặc định, tự động cập nhật sau khi chạy request đăng nhập.
-- Biến tách riêng cho Import SP (`maLoSanPham`, `maBamSanPham`, `maPhienSanPham`), Import Nhập kho (`maLoNhapKho`, `maBamNhapKho`, `maPhienNhapKho`), kịch bản DEMO (`demoMaLoNhapKho`, `demoMaBamNhapKho`, `demoMaPhienNhapKho`, `demoMaDonHang01`, `demoMaDonHang02`) và môi trường Superstore (`superstoreBaseUrl = http://127.0.0.1:8001`, `superstoreAdminToken`, `superstoreStaffToken`, `superstoreMaLo`, `superstoreMaBam`, `superstoreMaPhien`).
+- `adminToken`, `staffToken`: để trống mặc định, tự động lưu sau khi chạy request đăng nhập.
+- Biến Import Superstore: `superstoreMaLo`, `superstoreMaBam`, `superstoreMaPhien`.
+- Biến động cho kịch bản Demo: `demoMaSanPham`, `demoTonBanDau`, `demoMaKhachHang`, `demoMaDonHangMoi`.
 
-### 3.3. Bộ file Excel mẫu trong `data/samples/import/`
+### 3.3. Hai kịch bản Demo tách biệt trong Postman
 
-| File | Mục đích | Kết quả kỳ vọng |
-|---|---|---|
-| `mau_tao_san_pham_hop_le.xlsx` | Tạo 3 sản phẩm mới (`SP-EXCEL-001..003`) | HTTP 200 (Preview & Confirm) |
-| `mau_tao_san_pham_loi.xlsx` | Trùng mã, sai FK, đơn giá âm, tồn âm, thiếu dữ liệu | HTTP 422 (báo lỗi theo dòng/cột) |
-| `mau_nhap_them_hang_hop_le.xlsx` | Nhập `+20` cho `OFF-BI-10003350`, `+5` cho `TEC-AC-10003063` | HTTP 200 (lô `LO-01`) |
-| `mau_nhap_them_hang_loi.xlsx` | Dòng 2 hợp lệ, dòng 3 số lượng âm `-5` | HTTP 422, rollback toàn bộ lô |
-| `mau_sai_cau_truc_cot.xlsx` | Thiếu cột chuẩn theo mẫu | HTTP 422 |
+#### Kịch bản 1 — Folder `15. Kịch bản 1 – Import Dataset Superstore lần đầu` (8 bước)
+Chạy trên database PostgreSQL Local sạch mới khởi tạo 10 bảng + 1 Admin tối thiểu (`python -m scripts.init_superstore_db`):
+1. `01–03`: Health Check (`200`), đăng nhập Admin tối thiểu (`200`), xác nhận bảng sản phẩm đang trống (`[]`).
+2. `04`: Preview file lỗi thiếu 6 sheet (`422`), không ghi dữ liệu.
+3. `05`: Preview `data/Dataset_Superstore.xlsx` hợp lệ (`200`, đúng 1.862 SP, 793 KH, 5.009 ĐH, 9.986 CTDH, tổng tồn 487.913, doanh thu 59.727.222.326 VNĐ).
+4. `06–08`: Confirm nạp trọn vẹn (`200`, tạo 1.862 `TON_DAU`), Confirm lặp bị chặn (`409`), xem chi tiết lịch sử lô (`CONFIRMED`).
 
----
-
-## 4. Kịch bản DEMO – Tổng tồn 41 (Folder `15. DEMO – Tổng tồn 41`)
-
-Chạy tuần tự 21 bước trong folder `15. DEMO – Tổng tồn 41` trên database demo sạch:
-
-| Bước | Hành động | Endpoint | Kết quả mong đợi |
-|---:|---|---|---|
-| 01–02 | Đăng nhập Admin & Staff | `POST /api/auth/login` | HTTP 200, tự lưu `adminToken` và `staffToken` |
-| 03–04 | Kiểm tra tồn ban đầu 2 sản phẩm | `GET /api/products/{ma_sp}` | `OFF-BI-10003350 = 10`, `TEC-AC-10003063 = 12` |
-| 05 | Kiểm tra lịch sử tồn đầu | `GET /api/inventory/history?loai_giao_dich=TON_DAU` | Có đủ bản ghi `TON_DAU` cho 2 sản phẩm |
-| 06 | Tải mẫu Excel nhập kho | `GET /api/imports/templates/restock` | HTTP 200, tải được `.xlsx` |
-| 07–08 | Preview file lỗi `-5` & kiểm tra tồn | `POST /api/imports/restock/preview` | HTTP 422; tồn `OFF-BI-10003350` giữ nguyên `10` |
-| 09–10 | Preview & Confirm file hợp lệ (`LO-01`) | `POST .../restock/preview` -> `.../confirm` | HTTP 200, trạng thái `CONFIRMED` |
-| 11 | Kiểm tra kết quả lô `LO-01` | `GET /api/imports/LO-01` | `OFF-BI-10003350 = 30`, `TEC-AC-10003063 = 17` |
-| 12 | Confirm lại lô `LO-01` | `POST /api/imports/LO-01/confirm` | HTTP 409 (chống nhập trùng) |
-| 13 | Staff tạo `DH-01` bán `6` `OFF-BI-10003350` | `POST /api/orders` | HTTP 201, thành tiền `900.000 VNĐ`, tồn còn `24` |
-| 14 | Staff tạo `DH-02` bán `2` `OFF-BI-10003350` | `POST /api/orders` | HTTP 201, tồn còn `22` |
-| 15 | Admin hủy `DH-02` | `PUT /api/orders/DH-02/cancel` | HTTP 200, hoàn kho `+2`, tồn về `24` |
-| 16 | Hủy lại `DH-02` lần hai | `PUT /api/orders/DH-02/cancel` | HTTP 409 (chống hoàn kho 2 lần) |
-| 17–18 | Nhật ký & Thẻ kho `OFF-BI-10003350` | `GET /api/inventory/history` & `.../card` | 5 giao dịch (`+10, +20, -6, -2, +2`), tồn cuối = **24** |
-| 19 | Báo cáo kho JSON | `GET /api/reports/inventory` | `24 + 17 = 41` (tổng tồn cuối = **41**) |
-| 20 | Xuất Excel báo cáo kho (3 sheet) | `GET /api/reports/export/inventory` | File `.xlsx` khớp tổng tồn cuối = **41** |
-| 21 | Xuất Excel báo cáo kinh doanh (4 sheet) | `GET /api/reports/export/business` | File `.xlsx` khớp doanh thu = **900.000 VNĐ** |
+#### Kịch bản 2 — Folder `16. Kịch bản 2 – Demo nghiệp vụ sau Import Superstore` (16 bước)
+Chạy lặp lại ổn định trên database đã có dữ liệu Superstore nhờ dùng biến động lấy trực tiếp từ response thực tế:
+1. `01–03`: Đăng nhập Admin & Staff; kiểm tra Staff bị chặn Import Superstore (`403`).
+2. `04–05`: Lấy sản phẩm đầu tiên (`demoMaSanPham`, `demoTonBanDau`) và khách hàng đầu tiên (`demoMaKhachHang`).
+3. `06–10`: Nhập kho thủ công `+5`, Staff tạo đơn mới bán `2` (Pre-request sinh mã đơn động `DH-DEMO-...`), kiểm tra tồn giảm đúng `-2`, Admin hủy đơn hoàn kho (`200`), hủy lại lần 2 bị chặn (`409`).
+4. `11–12`: Điều chỉnh kiểm kê `-1` và đối chiếu thẻ kho cân đối (`ton_cuoi_ky === ton_hien_tai`).
+5. `13–16`: Chặn hủy đơn lịch sử Superstore `CA-2011-100006` (`409`), kiểm tra doanh thu 2011–2014 (`59.727.222.326 VNĐ`), xuất Excel báo cáo kinh doanh (4 sheet) và báo cáo kho (3 sheet).
 
 ---
 
-## 4.1. Kịch bản Import Superstore trên Postman (Folder `16. Import Superstore`)
+### 3.4. Chạy toàn bộ collection
 
-Chạy trên server Superstore (`http://127.0.0.1:8001`, database `sales_management_superstore` sạch mới khởi tạo qua `python -m scripts.init_superstore_db`):
+Chỉ chạy trên **database thử nghiệm mới** đã khởi tạo 10 bảng và Admin tối thiểu. Kiểm tra ứng dụng đang trỏ đúng database thử nghiệm trước khi chạy. Collection tạo, sửa, xóa các bản ghi thử và điều chỉnh tồn kho. Không chạy trên dữ liệu cần giữ nguyên.
 
-1. `01–02`: Health Check xác nhận `environment = "superstore"` và đăng nhập `admin_01` lấy `superstoreAdminToken`.
-2. `03–04`: Kiểm tra Demo (`8000`) chặn Import Superstore (`403`) và file thiếu 6 sheet bị báo lỗi (`422`).
-3. `05–07`: Preview `data/Dataset_Superstore.xlsx` (kiểm tra đúng 1.862 SP, 793 KH, 5.009 đơn, tổng tồn 487.913, doanh thu 59.727.222.326 VNĐ), Confirm nạp toàn bộ + 1.862 `TON_DAU`, và xác nhận lại bị chặn `409`.
-4. `08–17`: Đăng nhập Staff sau import, kiểm tra Staff bị chặn `403`, kiểm tra Sản phẩm/Khách hàng/Đơn hàng/Doanh thu/Tồn đầu, xác nhận hủy đơn lịch sử `CA-2011-100006` bị chặn `409`, và xuất Excel kinh doanh & kho.
-
----
-
-## 5. Chạy lại demo từ đầu & Phân biệt dữ liệu
-
-### Làm sạch và nạp lại database demo (chỉ cho phép trên DB demo/test local)
+1. Nhập lại file collection mới. Giữ nguyên thứ tự **15 → 16 → 00 đến 14**, chạy một lượt. Folder 15 kiểm tra file lỗi và nhập lần đầu. Folder 16 lấy mã khách hàng thật để Folder 09 và 14 sử dụng.
+2. Folder 11 đọc lô đã xác nhận rồi kiểm tra máy chủ chặn xem trước và xác nhận trùng bằng HTTP 409. Kiểm tra file thiếu sheet trả 422 thuộc Folder 15, trước khi nạp dữ liệu.
+3. Nếu dùng Newman, từ thư mục gốc dự án chạy lệnh sau khi khởi động máy chủ thử nghiệm.
 
 ```bash
-python -m scripts.seed_demo --reset
+newman run postman/Sales_Management_API.postman_collection.json --bail
 ```
 
-### Phân biệt dữ liệu Demo và dữ liệu Superstore
+Kết quả chuẩn gồm 90 request, 90 test script và 93 assertion thành công. Để chạy lại toàn bộ, dùng database thử nghiệm mới vì một số mã CRUD được tạo cố định. Không reset database đang sử dụng.
 
-- **Dữ liệu Demo (`python -m scripts.seed_demo`)**: Gọn nhẹ (2 sản phẩm nghiệm thu + 3 nhân viên + 2 khách hàng + danh mục khớp bộ file mẫu), phù hợp chạy folder `15. DEMO – Tổng tồn 41` và kiểm thử từng API.
-- **Dữ liệu Superstore (`python -m scripts.seed_superstore`)**: Bộ dữ liệu quy mô lớn (**1.862** sản phẩm, **5.009** đơn hàng lịch sử 2011–2014, **9.986** dòng chi tiết, tổng tồn **487.913**, tổng doanh thu **59.727.222.326 VNĐ**), phù hợp kiểm chứng hiệu năng truy vấn và báo cáo quy mô lớn (đơn lịch sử không có `BAN_HANG` nên bị chặn hủy `409`).
+**Khi đã nhập Superstore**, chỉ dùng Folder 16 để demo trên bản dữ liệu cho phép thay đổi. Mỗi lần chạy tạo một đơn đã hủy và tăng tồn ròng 4 đơn vị của sản phẩm được chọn. Nếu chỉ cần xem lịch sử, đăng nhập Admin rồi dùng hai request GET đầu Folder 11.
+
+### 3.5. Giới hạn của công cụ nạp dữ liệu thử
+
+`scripts/seed_superstore.py` chỉ nhận PostgreSQL Local qua localhost, 127.0.0.1 hoặc ::1 với tên database kết thúc bằng `_test`. Script kiểm tra kết nối thực tế và từ chối nếu bất kỳ bảng ứng dụng nào đã có dữ liệu. Script không xóa dữ liệu, chỉ nạp 8 bảng và không thay thế quy trình Import qua API.
 
 ---
 
-## 6. Xử lý lỗi thường gặp
+## 4. Xử lý lỗi thường gặp
 
-- **`ModuleNotFoundError: No module named 'app'`**: Chạy lệnh từ thư mục gốc `sales-management-api/` bằng cú pháp module (`python -m app.database`, `python -m scripts.migrate`).
-- **Postman báo không tìm thấy file `.xlsx`**: Chưa đặt **Working Directory** của Postman về thư mục gốc `sales-management-api/`, hoặc có thể chọn trực tiếp file trong `data/samples/import/` ở tab **Body -> form-data**.
-- **Lỗi `409` khi Confirm lô import**: Tồn kho đã thay đổi sau khi preview hoặc đang gửi `ma_phien_preview` cũ -> chạy lại bước Preview để lấy phiên mới nhất.
+- **`ModuleNotFoundError: No module named 'app'`**: Chạy lệnh bằng cú pháp module từ thư mục gốc (`python -m app.database`, `python -m scripts.init_superstore_db`, `python -m scripts.run`).
+- **Lỗi `409` khi Preview/Confirm Superstore**: Database đã có dữ liệu nghiệp vụ hoặc lô đã được xác nhận trước đó; chỉ Import Superstore một lần trên database sạch.
+- **Lỗi `403` khi Preview/Confirm Superstore**: Tài khoản đang đăng nhập là `STAFF` hoặc kết nối CSDL không phải PostgreSQL Local / sai tên `SUPERSTORE_DATABASE_NAME`.
+- **Postman báo không tìm thấy file `.xlsx`**: Kiểm tra **Working Directory** của Postman đã trỏ về `sales-management-api/` chưa.
+
 - **Lỗi `400` khi xuất báo cáo kho cho ngày quá khứ (hoặc `409` khi thiếu hoàn toàn lịch sử tồn đầu):** Ngày yêu cầu sớm hơn mốc có dữ liệu lịch sử kho đáng tin cậy -> chọn `tu_ngay` từ mốc sớm nhất được API thông báo (hoặc gọi `POST /api/inventory/init-opening-stock` nếu thiếu tồn đầu).

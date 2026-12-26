@@ -1,4 +1,4 @@
-"""Kiểm thử tích hợp toàn luồng: kịch bản nghiệm thu tổng tồn 41 đối chiếu chéo DB, API và Excel."""
+"""Kiểm thử tích hợp toàn luồng: đối chiếu chéo DB, thẻ kho, báo cáo JSON và xuất báo cáo Excel."""
 
 from __future__ import annotations
 
@@ -10,13 +10,13 @@ import openpyxl
 from app.database import SessionLocal
 from app.models import KhachHang, SanPham
 from tests.helpers.auth import dang_nhap
-from tests.helpers.excel import MIME_XLSX, tao_bytes_xlsx
+from tests.helpers.excel import MIME_XLSX
 
 
-def test_kich_ban_nghiem_thu_tong_ton_41_day_du(client):
-    """Đối chiếu trọn vẹn kịch bản nghiệm thu:
-    - OFF-BI-10003350: Tồn đầu 10 -> Nhập Excel 20 -> Bán 6 -> Bán 2 -> Hủy đơn bán 2 -> Tồn cuối 24.
-    - TEC-AC-10003063: Tồn đầu 12 -> Nhập Excel 5 -> Tồn cuối 17.
+def test_kich_ban_tich_hop_nhap_ban_huy_va_doi_chieu_excel(client):
+    """Đối chiếu trọn vẹn nghiệp vụ kho và xuất Excel:
+    - OFF-BI-10003350: Tồn đầu 10 -> Nhập thủ công 20 -> Bán 6 -> Bán 2 -> Hủy đơn bán 2 -> Tồn cuối 24.
+    - TEC-AC-10003063: Tồn đầu 12 -> Nhập thủ công 5 -> Tồn cuối 17.
     - Tổng tồn cuối = 41, doanh thu = 900.000 VNĐ.
     """
     admin = dang_nhap(client, "admin")
@@ -50,50 +50,22 @@ def test_kich_ban_nghiem_thu_tong_ton_41_day_du(client):
     assert r_init.status_code == 200
     assert r_init.json()["so_san_pham_da_khoi_tao"] == 3
 
-    file_lo01_loi = tao_bytes_xlsx(
-        ["ma_sp", "so_luong_nhap", "ghi_chu"],
-        [
-            ["OFF-BI-10003350", 20, "Nhập lô LO-01"],
-            ["TEC-AC-10003063", -5, "Số lượng âm"],
-        ],
+    assert (
+        client.post(
+            "/api/products/OFF-BI-10003350/restock",
+            headers=admin,
+            json={"so_luong": 20, "ghi_chu": "Nhập bổ sung kho"},
+        ).status_code
+        == 200
     )
-    r_err = client.post(
-        "/api/imports/restock/preview",
-        headers=admin,
-        data={"ma_lo": "LO-01"},
-        files={"file": ("lo01_loi.xlsx", file_lo01_loi, MIME_XLSX)},
+    assert (
+        client.post(
+            "/api/products/TEC-AC-10003063/restock",
+            headers=admin,
+            json={"so_luong": 5, "ghi_chu": "Nhập bổ sung kho"},
+        ).status_code
+        == 200
     )
-    assert r_err.status_code == 422
-    assert r_err.json()["danh_sach_loi"][0]["dong"] == 3
-    assert r_err.json()["danh_sach_loi"][0]["cot"] == "so_luong_nhap"
-    assert client.get("/api/products/OFF-BI-10003350", headers=admin).json()["ton_kho"] == 10
-    assert client.get("/api/products/TEC-AC-10003063", headers=admin).json()["ton_kho"] == 12
-
-    file_lo01_ok = tao_bytes_xlsx(
-        ["ma_sp", "so_luong_nhap", "ghi_chu"],
-        [
-            ["OFF-BI-10003350", 20, "Nhập lô LO-01"],
-            ["TEC-AC-10003063", 5, "Nhập lô LO-01"],
-        ],
-    )
-    r_prev = client.post(
-        "/api/imports/restock/preview",
-        headers=admin,
-        data={"ma_lo": "LO-01"},
-        files={"file": ("lo01_ok.xlsx", file_lo01_ok, MIME_XLSX)},
-    )
-    assert r_prev.status_code == 200
-    r_conf = client.post(
-        "/api/imports/LO-01/confirm",
-        headers=admin,
-        json={
-            "ma_bam_file": r_prev.json()["ma_bam_file"],
-            "ma_phien_preview": r_prev.json()["ma_phien_preview"],
-        },
-    )
-    assert r_conf.status_code == 200
-    assert r_conf.json()["trang_thai"] == "CONFIRMED"
-    assert len(r_conf.json()["giao_dich_kho"]) == 2
 
     assert (
         client.post(
@@ -139,11 +111,11 @@ def test_kich_ban_nghiem_thu_tong_ton_41_day_du(client):
         card_off["ton_hien_tai"],
     ) == (10, 20, 8, 2, 0, 24, 24)
     assert [
-        (g["loai_giao_dich"], g["so_luong_thay_doi"], g["ton_sau"], g["ma_dh"] or g["ma_lo"])
+        (g["loai_giao_dich"], g["so_luong_thay_doi"], g["ton_sau"], g["ma_dh"])
         for g in card_off["lich_su"]
     ] == [
         ("TON_DAU", 10, 10, None),
-        ("NHAP_EXCEL", 20, 30, "LO-01"),
+        ("NHAP_THU_CONG", 20, 30, None),
         ("BAN_HANG", -6, 24, "DH-01"),
         ("BAN_HANG", -2, 22, "DH-02"),
         ("HOAN_HUY_DON", 2, 24, "DH-02"),
