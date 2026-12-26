@@ -1,11 +1,11 @@
-"""Script khởi tạo database Superstore với cấu trúc 10 bảng và duy nhất 1 tài khoản Admin tối thiểu.
+"""Script khởi tạo database PostgreSQL Local với đủ 10 bảng và duy nhất 1 tài khoản Admin tối thiểu.
 
 Mục đích:
 - Tạo đủ 10 bảng (không xóa dữ liệu nếu bảng/dữ liệu đã tồn tại).
 - Tạo đúng 1 nhân viên (NV001) và 1 tài khoản Admin (TK001 / admin_01 / Admin@123)
   trùng khớp với nhân viên/tài khoản quản trị của Dataset_Superstore.xlsx để không gây xung đột
-  khi người dùng upload và xác nhận Import Dataset Superstore trực tiếp trên website.
-- Tuyệt đối không nạp sẵn toàn bộ dataset Superstore và không xóa dữ liệu có sẵn.
+  khi người dùng upload và xác nhận Import Dataset Superstore trực tiếp trên website (cổng 8000).
+- Tuyệt đối không nạp sẵn dữ liệu nghiệp vụ giả và không xóa dữ liệu có sẵn.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ if str(THU_MUC_GOC) not in sys.path:
 
 
 def xac_dinh_superstore_database_url(cli_url: str | None = None) -> str | None:
-    """Ưu tiên --database-url > ENV DATABASE_URL > file .env.superstore tại thư mục gốc."""
+    """Ưu tiên --database-url > ENV DATABASE_URL > file .env tại thư mục gốc dự án."""
     if cli_url and cli_url.strip():
         return cli_url.strip()
 
@@ -35,7 +35,7 @@ def xac_dinh_superstore_database_url(cli_url: str | None = None) -> str | None:
     if tu_env and tu_env.strip():
         return tu_env.strip()
 
-    duong_dan = THU_MUC_GOC / ".env.superstore"
+    duong_dan = THU_MUC_GOC / ".env"
     if duong_dan.is_file():
         gia_tri = dotenv_values(duong_dan).get("DATABASE_URL")
         if gia_tri and gia_tri.strip():
@@ -97,20 +97,20 @@ def khoi_tao_admin_toi_thieu_superstore(engine: Engine) -> dict[str, bool]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Khởi tạo 10 bảng và tài khoản Admin tối thiểu cho database Superstore."
+        description="Khởi tạo 10 bảng và tài khoản Admin tối thiểu cho PostgreSQL Local."
     )
     parser.add_argument(
         "--database-url",
         type=str,
         default=None,
-        help="Chuỗi kết nối PostgreSQL Superstore (mặc định đọc từ .env.superstore).",
+        help="Chuỗi kết nối PostgreSQL Local (mặc định đọc từ biến môi trường hoặc .env).",
     )
     args = parser.parse_args()
 
     db_url = xac_dinh_superstore_database_url(cli_url=args.database_url)
     if not db_url:
         raise SystemExit(
-            "Lỗi: Không tìm thấy DATABASE_URL trong --database-url, biến môi trường hoặc .env.superstore."
+            "Lỗi: Không tìm thấy DATABASE_URL trong --database-url, biến môi trường hoặc file .env."
         )
 
     url_thuong = db_url.lower()
@@ -123,11 +123,12 @@ def main() -> None:
     finally:
         engine.dispose()
 
-    print("Khởi tạo database Superstore (10 bảng + Admin tối thiểu) thành công!")
+    print("Khởi tạo database PostgreSQL Local (10 bảng + Admin tối thiểu) thành công!")
     print(f"- Nhân viên NV001 mới tạo : {kq['da_tao_nv_admin']}")
     print(f"- Tài khoản TK001 mới tạo : {kq['da_tao_tk_admin']}")
     print("- Đăng nhập Admin         : admin_01 / Admin@123")
-    print("- Sẵn sàng upload data/Dataset_Superstore.xlsx trực tiếp trên website (cổng 8001).")
+    print("- Khởi động ứng dụng      : ./scripts/run.sh (hoặc python -m scripts.run)")
+    print("- Địa chỉ truy cập        : http://127.0.0.1:8000/")
 
 
 if __name__ == "__main__":

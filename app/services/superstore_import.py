@@ -38,13 +38,15 @@ from app.models.san_pham import SanPham
 from app.models.tai_khoan import TaiKhoan
 from app.schemas.import_excel import (
     KetQuaImportSuperstorePhanHoi,
+    LoImportChiTietPhanHoi,
+    LoImportTomTatPhanHoi,
     LoiSuperstore,
     ThongKeSuperstore,
     XacNhanImportYeuCau,
     XemTruocSuperstorePhanHoi,
 )
 from app.services.base import DichVuCoSo
-from app.services.kho import chuan_hoa_utc
+from app.services.kho import DichVuKho, chuan_hoa_utc
 
 TY_GIA_VND = 26_000
 KICH_THUOC_LO_SQL = 1_000
@@ -923,45 +925,109 @@ def chen_theo_lo_sql(db: Session, model: Any, ds_ban_ghi: list[dict[str, Any]]) 
 
 
 class DichVuImportSuperstore(DichVuCoSo):
-    """Dịch vụ Preview & Confirm nhập toàn bộ Dataset Superstore (chỉ dành cho Admin ở môi trường Superstore)."""
+    """Dịch vụ Preview, Confirm và tra cứu lịch sử Import Dataset Superstore (Admin, PostgreSQL Local)."""
 
     def __init__(
         self,
         db: Session,
-        tai_khoan: TaiKhoan,
+        tai_khoan: TaiKhoan | None = None,
         thu_muc_staging: Path | None = None,
     ) -> None:
         super().__init__(db)
         self._tai_khoan = tai_khoan
+        self._dich_vu_kho = DichVuKho(db)
         self._thu_muc_staging = thu_muc_staging or _THU_MUC_STAGING_MAC_DINH
 
-    def lay_danh_sach(self, bo_qua: int = 0, gioi_han: int = 50) -> list[LoImport]:
-        """Liệt kê các lô import Superstore mới nhất trước."""
+    def lay_danh_sach(
+        self,
+        trang_thai: TrangThaiLoImport | None = None,
+        bo_qua: int = 0,
+        gioi_han: int = 50,
+    ) -> list[LoImportTomTatPhanHoi]:
+        """Liệt kê lịch sử các lô Import Dataset Superstore mới nhất trước."""
+        cau_lenh = select(LoImport).where(
+            LoImport.loai_import == LoaiImportExcel.SUPERSTORE.value
+        )
+        if trang_thai is not None:
+            cau_lenh = cau_lenh.where(LoImport.trang_thai == trang_thai.value)
         cau_lenh = (
-            select(LoImport)
-            .where(LoImport.loai_import == LoaiImportExcel.SUPERSTORE.value)
-            .order_by(LoImport.ngay_tao.desc(), LoImport.ma_lo.desc())
+            cau_lenh.order_by(LoImport.ngay_tao.desc(), LoImport.ma_lo.desc())
             .offset(bo_qua)
             .limit(gioi_han)
         )
-        return list(self._db.scalars(cau_lenh))
+        ket_qua: list[LoImportTomTatPhanHoi] = []
+        for lo in self._db.scalars(cau_lenh):
+            ket_qua.append(
+                LoImportTomTatPhanHoi(
+                    ma_lo=lo.ma_lo,
+                    loai_import=LoaiImportExcel(lo.loai_import),
+                    trang_thai=TrangThaiLoImport(lo.trang_thai),
+                    ten_file=lo.ten_file,
+                    ma_bam_file=lo.ma_bam_file,
+                    ma_phien_preview=lo.ma_phien_preview,
+                    ma_nv=lo.ma_nv,
+                    ngay_tao=chuan_hoa_utc(lo.ngay_tao),
+                    ngay_xac_nhan=chuan_hoa_utc(lo.ngay_xac_nhan)
+                    if lo.ngay_xac_nhan is not None
+                    else None,
+                    tong_so_dong=lo.tong_so_dong,
+                    so_dong_hop_le=lo.so_dong_hop_le,
+                    so_dong_loi=lo.so_dong_loi,
+                )
+            )
+        return ket_qua
 
-    def lay_theo_ma(self, ma: str) -> LoImport:
-        """Tra cứu một lô import Superstore theo mã lô."""
+    def lay_theo_ma(self, ma: str) -> LoImportChiTietPhanHoi:
+        """Tra cứu chi tiết một lô Import Dataset Superstore theo mã lô."""
         lo = self._db.get(LoImport, ma)
         if lo is None or lo.loai_import != LoaiImportExcel.SUPERSTORE.value:
             raise KhongTimThayDuLieu(f"Không tìm thấy lô import Superstore '{ma}'.")
-        return lo
 
-    def _kiem_tra_moi_truong_superstore(self) -> None:
-        """Đảm bảo chỉ cho phép chạy ở APP_ENV=superstore và đúng database Superstore Local."""
-        if settings.APP_ENV != "superstore":
-            raise LoiNghiepVu(
-                "Chức năng Import Dataset Superstore chỉ được phép chạy trong môi trường "
-                "Superstore (APP_ENV=superstore, cổng 8001). Môi trường Demo hiện tại không được phép thực hiện.",
-                ma_loi_http=403,
-            )
+        ds_loi_raw = json.loads(lo.danh_sach_loi_json) if lo.danh_sach_loi_json else []
+        ds_loi = [LoiSuperstore.model_validate(item) for item in ds_loi_raw]
 
+        du_lieu_xem_truoc_raw = (
+            json.loads(lo.du_lieu_xem_truoc_json) if lo.du_lieu_xem_truoc_json else []
+        )
+        if isinstance(du_lieu_xem_truoc_raw, dict):
+            du_lieu_xem_truoc = [
+                {k: v for k, v in du_lieu_xem_truoc_raw.items() if k != "staging_file"}
+            ]
+        else:
+            du_lieu_xem_truoc = du_lieu_xem_truoc_raw
+
+        ket_qua_raw = (
+            json.loads(lo.ket_qua_thuc_thi_json) if lo.ket_qua_thuc_thi_json else []
+        )
+        ket_qua_thuc_thi = [ket_qua_raw] if isinstance(ket_qua_raw, dict) else ket_qua_raw
+
+        ds_giao_dich = self._dich_vu_kho.lay_danh_sach(
+            ma_lo=lo.ma_lo, sap_xep="asc", bo_qua=0, gioi_han=200
+        )
+
+        return LoImportChiTietPhanHoi(
+            ma_lo=lo.ma_lo,
+            loai_import=LoaiImportExcel(lo.loai_import),
+            trang_thai=TrangThaiLoImport(lo.trang_thai),
+            ten_file=lo.ten_file,
+            ma_bam_file=lo.ma_bam_file,
+            ma_phien_preview=lo.ma_phien_preview,
+            ma_nv=lo.ma_nv,
+            ngay_tao=chuan_hoa_utc(lo.ngay_tao),
+            ngay_xac_nhan=chuan_hoa_utc(lo.ngay_xac_nhan)
+            if lo.ngay_xac_nhan is not None
+            else None,
+            tong_so_dong=lo.tong_so_dong,
+            so_dong_hop_le=lo.so_dong_hop_le,
+            so_dong_loi=lo.so_dong_loi,
+            du_lieu_xem_truoc=du_lieu_xem_truoc,
+            danh_sach_loi=ds_loi,
+            ket_qua_thuc_thi=ket_qua_thuc_thi,
+            giao_dich_kho=ds_giao_dich,
+        )
+
+    def _kiem_tra_csdl_hop_le(self) -> None:
+        """Đảm bảo chỉ cho phép Import Dataset Superstore trên PostgreSQL Local được cấu hình hợp lệ."""
         bind = self._db.get_bind()
         url_str = str(bind.url).lower()
         if "neon.tech" in url_str or "sslmode=require" in url_str:
@@ -972,13 +1038,23 @@ class DichVuImportSuperstore(DichVuCoSo):
             )
 
         if bind.dialect.name == "postgresql":
-            ten_db = self._db.execute(text("SELECT current_database()")).scalar_one()
-            if ten_db != settings.SUPERSTORE_DATABASE_NAME:
+            host = (bind.url.host or "").strip().lower()
+            host_hop_le = host in ("", "localhost", "127.0.0.1", "::1") or host.startswith("/")
+            if not host_hop_le:
                 raise LoiNghiepVu(
-                    f"Database đang kết nối ('{ten_db}') không khớp database Superstore đã cấu hình "
-                    f"('{settings.SUPERSTORE_DATABASE_NAME}'). Hệ thống đã chặn để bảo vệ dữ liệu.",
+                    f"Máy chủ PostgreSQL '{host}' không phải PostgreSQL Local. "
+                    "Hệ thống chỉ cho phép Import Dataset Superstore trên PostgreSQL Local.",
                     ma_loi_http=403,
                 )
+
+            if settings.SUPERSTORE_DATABASE_NAME and settings.SUPERSTORE_DATABASE_NAME.strip():
+                ten_db = self._db.execute(text("SELECT current_database()")).scalar_one()
+                if ten_db != settings.SUPERSTORE_DATABASE_NAME.strip():
+                    raise LoiNghiepVu(
+                        f"Database đang kết nối ('{ten_db}') không khớp database đã cấu hình "
+                        f"('{settings.SUPERSTORE_DATABASE_NAME}'). Hệ thống đã chặn để bảo vệ dữ liệu.",
+                        ma_loi_http=403,
+                    )
 
     def _kiem_tra_xung_dot_du_lieu_csdl(self) -> None:
         """Từ chối import nếu database đã có dữ liệu nghiệp vụ hoặc đã nhập Superstore trước đó."""
@@ -1059,18 +1135,13 @@ class DichVuImportSuperstore(DichVuCoSo):
         return self._thu_muc_staging / Path(ten_file_staging).name
 
     def _luu_file_staging(self, ma_lo: str, ma_phien: str, noi_dung: bytes) -> str:
+        """Ghi file staging riêng theo (ma_lo, ma_phien); tuyệt đối không xóa file phiên cũ trước khi commit."""
         self._thu_muc_staging.mkdir(parents=True, exist_ok=True)
         try:
             self._thu_muc_staging.chmod(0o700)
         except OSError:
             pass
-        # Dọn các file staging cũ của cùng mã lô trước khi lưu phiên mới
         tien_to_sach = re.sub(r"[^A-Za-z0-9_-]", "_", ma_lo)
-        for tep_cu in self._thu_muc_staging.glob(f"{tien_to_sach}_*.xlsx"):
-            try:
-                tep_cu.unlink()
-            except OSError:
-                pass
         ten_file_staging = f"{tien_to_sach}_{ma_phien}.xlsx"
         duong_dan = self._duong_dan_staging(ten_file_staging)
         duong_dan.write_bytes(noi_dung)
@@ -1097,7 +1168,8 @@ class DichVuImportSuperstore(DichVuCoSo):
         ma_lo_tuy_chon: str | None = None,
     ) -> XemTruocSuperstorePhanHoi:
         """Kiểm tra toàn bộ Dataset_Superstore.xlsx và trả thống kê xem trước (chưa ghi dữ liệu nghiệp vụ)."""
-        self._kiem_tra_moi_truong_superstore()
+        assert self._tai_khoan is not None
+        self._kiem_tra_csdl_hop_le()
         self._kiem_tra_xung_dot_du_lieu_csdl()
 
         ma_lo = self._chuan_hoa_ma_lo(ma_lo_tuy_chon)
@@ -1136,6 +1208,7 @@ class DichVuImportSuperstore(DichVuCoSo):
             "staging_file": ten_file_staging,
         }
 
+        ten_file_staging_cu: str | None = None
         try:
             lo_hien_co = self._khoa_lo_import(ma_lo)
             if lo_hien_co is not None and lo_hien_co.trang_thai == TrangThaiLoImport.CONFIRMED.value:
@@ -1144,6 +1217,14 @@ class DichVuImportSuperstore(DichVuCoSo):
                 raise TrungDuLieu(
                     f"Mã lô '{ma_lo}' đã được xác nhận nhập trước đó, không thể ghi đè."
                 )
+
+            if lo_hien_co is not None and lo_hien_co.du_lieu_xem_truoc_json:
+                try:
+                    cu_json = json.loads(lo_hien_co.du_lieu_xem_truoc_json)
+                    if isinstance(cu_json, dict):
+                        ten_file_staging_cu = cu_json.get("staging_file")
+                except (ValueError, TypeError):
+                    ten_file_staging_cu = None
 
             if lo_hien_co is None:
                 lo_hien_co = LoImport(
@@ -1189,6 +1270,10 @@ class DichVuImportSuperstore(DichVuCoSo):
             self._db.rollback()
             self._xoa_file_staging(ten_file_staging)
             raise
+
+        # Chỉ dọn file staging của phiên cũ sau khi phiên mới đã commit thành công
+        if ten_file_staging_cu and ten_file_staging_cu != ten_file_staging:
+            self._xoa_file_staging(ten_file_staging_cu)
 
         if not hop_le:
             raise LoiNghiepVu(
@@ -1237,7 +1322,8 @@ class DichVuImportSuperstore(DichVuCoSo):
         du_lieu: XacNhanImportYeuCau,
     ) -> KetQuaImportSuperstorePhanHoi:
         """Xác nhận nhập toàn bộ Dataset Superstore trong một transaction nguyên tử và khởi tạo tồn đầu."""
-        self._kiem_tra_moi_truong_superstore()
+        assert self._tai_khoan is not None
+        self._kiem_tra_csdl_hop_le()
         bat_dau = time.perf_counter()
         ten_file_staging: str | None = None
 

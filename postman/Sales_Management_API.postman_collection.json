@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Sales Management API – IE221",
-    "description": "Bộ Postman Collection tổng hợp duy nhất cho đồ án IE221 – RESTful API quản lý bán hàng và tồn kho. Bao phủ 100% (59/59) endpoint nghiệp vụ gồm 57 endpoint gốc + 2 endpoint Import Dataset Superstore, giữ nguyên kịch bản DEMO 21 bước (tổng tồn 41, doanh thu 900.000 VNĐ) ở Folder 15 và bổ sung Folder 16 độc lập cho môi trường Superstore (cổng 8001).",
+    "description": "Bộ Postman Collection tổng hợp duy nhất cho đồ án IE221 – RESTful API quản lý bán hàng và tồn kho (cổng duy nhất http://127.0.0.1:8000, PostgreSQL Local). Bao phủ 100% (55/55) endpoint nghiệp vụ, tách riêng Kịch bản 1 (Import Dataset Superstore lần đầu) và Kịch bản 2 (Demo nghiệp vụ dùng biến động). Chạy toàn bộ một lần trên database thử nghiệm mới chỉ có Admin. Thứ tự 15 → 16 → 00–14. Nếu đã có dữ liệu, chỉ chạy kịch bản 16 để demo.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -42,7 +42,7 @@
     },
     {
       "key": "maTaiKhoan",
-      "value": "TK003",
+      "value": "TK013",
       "type": "string"
     },
     {
@@ -81,76 +81,6 @@
       "type": "string"
     },
     {
-      "key": "maLoSanPham",
-      "value": "LO-SP-01",
-      "type": "string"
-    },
-    {
-      "key": "maBamSanPham",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "maPhienSanPham",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "maLoNhapKho",
-      "value": "LO-NK-01",
-      "type": "string"
-    },
-    {
-      "key": "maBamNhapKho",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "maPhienNhapKho",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "demoMaLoNhapKho",
-      "value": "LO-01",
-      "type": "string"
-    },
-    {
-      "key": "demoMaBamNhapKho",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "demoMaPhienNhapKho",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "demoMaDonHang01",
-      "value": "DH-01",
-      "type": "string"
-    },
-    {
-      "key": "demoMaDonHang02",
-      "value": "DH-02",
-      "type": "string"
-    },
-    {
-      "key": "superstoreBaseUrl",
-      "value": "http://127.0.0.1:8001",
-      "type": "string"
-    },
-    {
-      "key": "superstoreAdminToken",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "superstoreStaffToken",
-      "value": "",
-      "type": "string"
-    },
-    {
       "key": "superstoreMaLo",
       "value": "LO-SUPERSTORE-01",
       "type": "string"
@@ -164,20 +94,39 @@
       "key": "superstoreMaPhien",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "demoMaSanPham",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoTonBanDau",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoMaKhachHang",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoMaDonHangMoi",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
     {
-      "name": "00. Kiểm tra hệ thống",
-      "description": "Kiểm tra tình trạng hoạt động của dịch vụ FastAPI.",
+      "name": "15. Kịch bản 1 – Import Dataset Superstore lần đầu",
+      "description": "Chạy tuần tự trên database PostgreSQL Local sạch đã khởi tạo 10 bảng + 1 Admin tối thiểu (python -m scripts.init_superstore_db). Kiểm chứng Preview, Confirm, chống nhập trùng và lịch sử lô.",
       "item": [
         {
-          "name": "Kiểm tra sức khỏe hệ thống (Health Check)",
+          "name": "01. Health Check hệ thống",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/health",
-            "description": "Xác nhận API đang chạy ổn định."
+            "url": "{{baseUrl}}/api/health"
           },
           "event": [
             {
@@ -185,7 +134,786 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                  "pm.test('HTTP 200 - Hệ thống sẵn sàng', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().database).to.eql('connected');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Đăng nhập Admin tối thiểu trước khi Import",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ten_dang_nhap\": \"{{adminUsername}}\",\n  \"mat_khau\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Đăng nhập Admin thành công và lưu adminToken', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.collectionVariables.set('adminToken', pm.response.json().access_token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Kiểm tra bảng sản phẩm trống trước khi Import",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products?gioi_han=5"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Chưa có sản phẩm trước khi Import Superstore', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().length).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Preview file lỗi thiếu 6 sheet (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/superstore/preview",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "ma_lo",
+                  "value": "LO-SS-INVALID",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "data/samples/import/mau_sai_cau_truc_cot.xlsx"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('File sai cấu trúc trả 422 và không ghi dữ liệu', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "    pm.expect(pm.response.json().tong_so_loi).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05. Preview Dataset_Superstore.xlsx hợp lệ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/superstore/preview",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "ma_lo",
+                  "value": "{{superstoreMaLo}}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "data/Dataset_Superstore.xlsx"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Preview Superstore hợp lệ, trả đúng thống kê dự kiến', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d.hop_le).to.eql(true);",
+                  "    pm.expect(d.thong_ke.san_pham).to.eql(1862);",
+                  "    pm.expect(d.thong_ke.khach_hang).to.eql(793);",
+                  "    pm.expect(d.thong_ke.don_hang).to.eql(5009);",
+                  "    pm.expect(d.thong_ke.chi_tiet_don_hang).to.eql(9986);",
+                  "    pm.expect(d.thong_ke.tong_ton_kho).to.eql(487913);",
+                  "    pm.expect(d.thong_ke.tong_doanh_thu).to.eql(59727222326);",
+                  "    pm.collectionVariables.set('superstoreMaLo', d.ma_lo);",
+                  "    pm.collectionVariables.set('superstoreMaBam', d.ma_bam_file);",
+                  "    pm.collectionVariables.set('superstoreMaPhien', d.ma_phien_preview);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06. Confirm nhập trọn vẹn Dataset Superstore",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/superstore/{{superstoreMaLo}}/confirm",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_bam_file\": \"{{superstoreMaBam}}\",\n  \"ma_phien_preview\": \"{{superstoreMaPhien}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Confirm thành công và tạo đủ 1.862 bản ghi tồn đầu', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d.trang_thai).to.eql('CONFIRMED');",
+                  "    pm.expect(d.thong_ke.ton_dau).to.eql(1862);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07. Confirm lặp lại lô đã xác nhận bị chặn (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/superstore/{{superstoreMaLo}}/confirm",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_bam_file\": \"{{superstoreMaBam}}\",\n  \"ma_phien_preview\": \"{{superstoreMaPhien}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Chống xác nhận lặp với HTTP 409', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08. Tra cứu chi tiết lô Superstore sau Confirm",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/{{superstoreMaLo}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lịch sử lô Superstore lưu trạng thái CONFIRMED', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().trang_thai).to.eql('CONFIRMED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "16. Kịch bản 2 – Demo nghiệp vụ sau Import Superstore",
+      "description": "Chạy ổn định nhiều lần sau khi đã Import Superstore: tự đọc mã sản phẩm và tồn thực tế từ API, sinh mã đơn động trong Pre-request Script, kiểm thử bán hàng, hủy đơn, nhập kho thủ công, điều chỉnh kiểm kê, chặn hủy đơn lịch sử và xuất báo cáo Excel.",
+      "item": [
+        {
+          "name": "01. Đăng nhập Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ten_dang_nhap\": \"{{adminUsername}}\",\n  \"mat_khau\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Đăng nhập Admin thành công', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.collectionVariables.set('adminToken', pm.response.json().access_token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Đăng nhập Staff",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ten_dang_nhap\": \"{{staffUsername}}\",\n  \"mat_khau\": \"{{staffPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Đăng nhập Staff thành công', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.collectionVariables.set('staffToken', pm.response.json().access_token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Staff bị chặn Import Superstore (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/superstore/preview",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "data/Dataset_Superstore.xlsx"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Staff bị từ chối với HTTP 403', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Lấy sản phẩm Superstore thực tế (lưu demoMaSanPham & demoTonBanDau)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products?gioi_han=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lấy được sản phẩm thực tế và lưu tồn ban đầu', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const ds = pm.response.json();",
+                  "    pm.expect(ds.length).to.eql(1);",
+                  "    pm.collectionVariables.set('demoMaSanPham', ds[0].ma_sp);",
+                  "    pm.collectionVariables.set('demoTonBanDau', String(ds[0].ton_kho));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05. Lấy khách hàng Superstore thực tế (lưu demoMaKhachHang)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/customers?gioi_han=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lấy được khách hàng thực tế', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const ds = pm.response.json();",
+                  "    pm.expect(ds.length).to.eql(1);",
+                  "    pm.collectionVariables.set('demoMaKhachHang', ds[0].ma_kh);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06. Nhập kho thủ công +5 sản phẩm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/{{demoMaSanPham}}/restock",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"so_luong\": 5,\n  \"ghi_chu\": \"Nhập kho thủ công demo Postman\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tồn kho tăng đúng +5', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const goc = Number(pm.collectionVariables.get('demoTonBanDau'));",
+                  "    pm.expect(pm.response.json().ton_kho).to.eql(goc + 5);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07. Staff tạo đơn bán 2 sản phẩm (mã đơn động)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_dh\": \"{{demoMaDonHangMoi}}\",\n  \"ma_kh\": \"{{demoMaKhachHang}}\",\n  \"chi_tiet\": [\n    { \"ma_sp\": \"{{demoMaSanPham}}\", \"so_luong\": 2 }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ma = 'DH-DEMO-' + String(Date.now()).slice(-8);",
+                  "pm.collectionVariables.set('demoMaDonHangMoi', ma);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tạo đơn thành công (201) và chốt tổng tiền', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.json().ma_dh).to.eql(pm.collectionVariables.get('demoMaDonHangMoi'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08. Kiểm tra tồn kho giảm sau khi bán",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/{{demoMaSanPham}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tồn kho bằng tồn ban đầu + 5 - 2', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const goc = Number(pm.collectionVariables.get('demoTonBanDau'));",
+                  "    pm.expect(pm.response.json().ton_kho).to.eql(goc + 3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09. Admin hủy đơn mới tạo để hoàn kho (+2)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{demoMaDonHangMoi}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Hủy đơn mới và hoàn kho thành công (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().trang_thai).to.eql('CANCELLED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Hủy lại đơn mới lần hai bị chặn (409)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{demoMaDonHangMoi}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Chống hoàn kho hai lần (409)', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. Điều chỉnh kiểm kê -1 sản phẩm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/inventory/adjustments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_sp\": \"{{demoMaSanPham}}\",\n  \"so_luong_dieu_chinh\": -1,\n  \"ly_do\": \"Điều chỉnh kiểm kê demo Postman\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Điều chỉnh kiểm kê thành công (201) và khớp tồn sau', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const goc = Number(pm.collectionVariables.get('demoTonBanDau'));",
+                  "    pm.expect(pm.response.json().ton_sau).to.eql(goc + 4);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12. Xem thẻ kho sản phẩm sau biến động",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/inventory/products/{{demoMaSanPham}}/card"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Thẻ kho cân đối chính xác giữa tồn hiện tại và tồn cuối kỳ', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d.ton_cuoi_ky).to.eql(d.ton_hien_tai);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13. Chặn hủy đơn lịch sử Superstore CA-2011-100006 (409)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/CA-2011-100006/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Đơn lịch sử không có BAN_HANG bị chặn hủy (409)', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14. Kiểm tra báo cáo doanh thu lịch sử 2011–2014",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/revenue?tu_ngay=2011-01-01&den_ngay=2014-12-31&nhom_theo=year"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Doanh thu lịch sử Superstore 2011–2014 bằng 59.727.222.326 VNĐ', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(Number(d.tong_doanh_thu)).to.eql(59727222326);",
+                  "    pm.expect(d.so_don_hoan_thanh).to.eql(5009);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15. Xuất báo cáo kinh doanh Excel (4 sheet)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/export/business?tu_ngay=2011-01-01&den_ngay=2014-12-31"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Xuất Excel báo cáo kinh doanh thành công', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16. Xuất báo cáo kho Excel (3 sheet)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports/export/inventory?ma_sp={{demoMaSanPham}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Xuất Excel báo cáo kho thành công', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "00. Kiểm tra hệ thống",
+      "item": [
+        {
+          "name": "Kiểm tra sức khỏe hệ thống (Health Check)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 và kết nối PostgreSQL thành công', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d.status).to.eql('ok');",
+                  "    pm.expect(d.database).to.eql('connected');",
+                  "    pm.expect(d.result).to.eql(1);",
+                  "});"
                 ]
               }
             }
@@ -221,8 +949,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "if (data.access_token) pm.collectionVariables.set('adminToken', data.access_token);"
+                  "const responseData = pm.response.json();",
+                  "if (responseData.access_token) pm.collectionVariables.set('adminToken', responseData.access_token);"
                 ]
               }
             }
@@ -252,8 +980,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "if (data.access_token) pm.collectionVariables.set('staffToken', data.access_token);"
+                  "const responseData = pm.response.json();",
+                  "if (responseData.access_token) pm.collectionVariables.set('staffToken', responseData.access_token);"
                 ]
               }
             }
@@ -285,7 +1013,7 @@
           ]
         },
         {
-          "name": "Đăng ký tài khoản cho nhân viên chưa có tài khoản (NV003)",
+          "name": "Đăng ký tài khoản cho nhân viên chưa có tài khoản (NV013)",
           "request": {
             "method": "POST",
             "header": [
@@ -299,10 +1027,10 @@
               }
             ],
             "url": "{{baseUrl}}/api/auth/register",
-            "description": "Admin cấp tài khoản đăng nhập cho nhân viên NV003 đã tạo sẵn trong dữ liệu demo.",
+            "description": "Admin cấp tài khoản cho NV013 có sẵn sau khi nhập Superstore.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ma_tk\": \"TK003\",\n  \"ten_dang_nhap\": \"staff_02\",\n  \"mat_khau\": \"Staff@123\",\n  \"vai_tro\": \"STAFF\",\n  \"ma_nv\": \"NV003\"\n}"
+              "raw": "{\n  \"ma_tk\": \"TK013\",\n  \"ten_dang_nhap\": \"staff_12\",\n  \"mat_khau\": \"Staff@123\",\n  \"vai_tro\": \"STAFF\",\n  \"ma_nv\": \"NV013\"\n}"
             }
           },
           "event": [
@@ -312,8 +1040,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json();",
-                  "if (data.ma_tk) pm.collectionVariables.set('maTaiKhoan', data.ma_tk);"
+                  "const responseData = pm.response.json();",
+                  "if (responseData.ma_tk) pm.collectionVariables.set('maTaiKhoan', responseData.ma_tk);"
                 ]
               }
             }
@@ -541,8 +1269,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json();",
-                  "if (data.ma_nv) pm.collectionVariables.set('maNhanVien', data.ma_nv);"
+                  "const responseData = pm.response.json();",
+                  "if (responseData.ma_nv) pm.collectionVariables.set('maNhanVien', responseData.ma_nv);"
                 ]
               }
             }
@@ -690,8 +1418,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json();",
-                  "if (data.ma_kh) pm.collectionVariables.set('maKhachHang', data.ma_kh);"
+                  "const responseData = pm.response.json();",
+                  "if (responseData.ma_kh) pm.collectionVariables.set('maKhachHang', responseData.ma_kh);"
                 ]
               }
             }
@@ -839,8 +1567,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json();",
-                  "if (data.ma_loai_sp) pm.collectionVariables.set('maLoaiSanPham', data.ma_loai_sp);"
+                  "const responseData = pm.response.json();",
+                  "if (responseData.ma_loai_sp) pm.collectionVariables.set('maLoaiSanPham', responseData.ma_loai_sp);"
                 ]
               }
             }
@@ -988,8 +1716,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json();",
-                  "if (data.ma_ncc) pm.collectionVariables.set('maNhaCungCap', data.ma_ncc);"
+                  "const responseData = pm.response.json();",
+                  "if (responseData.ma_ncc) pm.collectionVariables.set('maNhaCungCap', responseData.ma_ncc);"
                 ]
               }
             }
@@ -1137,8 +1865,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json();",
-                  "if (data.ma_sp) pm.collectionVariables.set('maSanPham', data.ma_sp);"
+                  "const responseData = pm.response.json();",
+                  "if (responseData.ma_sp) pm.collectionVariables.set('maSanPham', responseData.ma_sp);"
                 ]
               }
             }
@@ -1315,7 +2043,7 @@
             "description": "Staff tạo đơn bán hàng; hệ thống tự chốt giá, trừ tồn kho và ghi BAN_HANG.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ma_dh\": \"DH-PM-001\",\n  \"ma_kh\": \"KH001\",\n  \"chi_tiet\": [\n    {\n      \"ma_sp\": \"{{maSanPham}}\",\n      \"so_luong\": 2\n    }\n  ]\n}"
+              "raw": "{\n  \"ma_dh\": \"DH-PM-001\",\n  \"ma_kh\": \"{{demoMaKhachHang}}\",\n  \"chi_tiet\": [\n    {\n      \"ma_sp\": \"{{maSanPham}}\",\n      \"so_luong\": 2\n    }\n  ]\n}"
             }
           },
           "event": [
@@ -1325,8 +2053,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json();",
-                  "if (data.ma_dh) pm.collectionVariables.set('maDonHang', data.ma_dh);"
+                  "const responseData = pm.response.json();",
+                  "if (responseData.ma_dh) pm.collectionVariables.set('maDonHang', responseData.ma_dh);"
                 ]
               }
             }
@@ -1498,9 +2226,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "if (data.danh_sach && data.danh_sach.length > 0) pm.collectionVariables.set('maLichSu', String(data.danh_sach[0].ma_lich_su));"
+                  "pm.test('Nhật ký đúng sản phẩm đã điều chỉnh', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows).to.be.an('array').that.is.not.empty;",
+                  "    pm.expect(rows[0].ma_sp).to.eql(pm.collectionVariables.get('maSanPham'));",
+                  "    pm.collectionVariables.set('maLichSu', String(rows[0].ma_lich_su));",
+                  "});"
                 ]
               }
             }
@@ -1525,7 +2257,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Chi tiết đúng giao dịch', () => pm.expect(String(pm.response.json().ma_lich_su)).to.eql(pm.collectionVariables.get('maLichSu')));"
                 ]
               }
             }
@@ -1559,357 +2292,189 @@
       ]
     },
     {
-      "name": "11. Import Excel",
-      "description": "Tải file mẫu, xem trước (preview), xác nhận (confirm) và tra cứu lô import Excel.",
+      "name": "11. Import Dataset Superstore",
+      "description": "Sau khi nhập thành công, tra cứu lô đã xác nhận và kiểm tra chống nhập trùng. Folder 15 kiểm tra file lỗi và lần nhập đầu tiên.",
       "item": [
         {
-          "name": "11.1. Tạo sản phẩm mới",
-          "item": [
+          "name": "Tra cứu danh sách lịch sử Import Superstore",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports?trang_thai=CONFIRMED&gioi_han=1"
+          },
+          "event": [
             {
-              "name": "Tải file Excel mẫu – Tạo sản phẩm mới",
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{adminToken}}"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/imports/templates/products",
-                "description": "Tải template .xlsx chuẩn gồm 6 cột để nhập sản phẩm mới (nên dùng Send and Download)."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ]
-            },
-            {
-              "name": "Preview tạo sản phẩm mới – File lỗi (422)",
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{adminToken}}"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/imports/products/preview",
-                "description": "Kiểm thử báo lỗi chi tiết theo dòng/cột; không ghi đè biến preview hợp lệ.",
-                "body": {
-                  "mode": "formdata",
-                  "formdata": [
-                    {
-                      "key": "file",
-                      "type": "file",
-                      "src": "data/samples/import/mau_tao_san_pham_loi.xlsx"
-                    },
-                    {
-                      "key": "ma_lo",
-                      "type": "text",
-                      "value": "LO-SP-LOI"
-                    }
-                  ]
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
-                    ]
-                  }
-                }
-              ]
-            },
-            {
-              "name": "Preview tạo sản phẩm mới – File hợp lệ",
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{adminToken}}"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/imports/products/preview",
-                "description": "Kiểm tra file hợp lệ và lưu maLoSanPham, maBamSanPham, maPhienSanPham.",
-                "body": {
-                  "mode": "formdata",
-                  "formdata": [
-                    {
-                      "key": "file",
-                      "type": "file",
-                      "src": "data/samples/import/mau_tao_san_pham_hop_le.xlsx"
-                    },
-                    {
-                      "key": "ma_lo",
-                      "type": "text",
-                      "value": "{{maLoSanPham}}"
-                    }
-                  ]
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                      "const data = pm.response.json();",
-                      "pm.collectionVariables.set('maLoSanPham', data.ma_lo);",
-                      "pm.collectionVariables.set('maBamSanPham', data.ma_bam_file);",
-                      "pm.collectionVariables.set('maPhienSanPham', data.ma_phien_preview);"
-                    ]
-                  }
-                }
-              ]
-            },
-            {
-              "name": "Confirm tạo sản phẩm mới",
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{adminToken}}"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/imports/{{maLoSanPham}}/confirm",
-                "description": "Xác nhận nhập lô sản phẩm mới theo đúng mã băm và mã phiên preview.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"ma_bam_file\": \"{{maBamSanPham}}\",\n  \"ma_phien_preview\": \"{{maPhienSanPham}}\"\n}"
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                      "pm.test('Trạng thái CONFIRMED', () => pm.expect(pm.response.json().trang_thai).to.eql('CONFIRMED'));"
-                    ]
-                  }
-                }
-              ]
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả danh sách lịch sử Import Superstore', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.be.an('array');",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows).to.have.lengthOf(1);",
+                  "    pm.expect(rows[0].trang_thai).to.eql('CONFIRMED');",
+                  "    pm.collectionVariables.set('superstoreMaLo', rows[0].ma_lo);",
+                  "    pm.collectionVariables.set('superstoreMaBam', rows[0].ma_bam_file);",
+                  "    pm.collectionVariables.set('superstoreMaPhien', rows[0].ma_phien_preview);",
+                  "});"
+                ]
+              }
             }
           ]
         },
         {
-          "name": "11.2. Nhập thêm hàng",
-          "item": [
+          "name": "Xem chi tiết một lô Import Superstore theo mã lô",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/{{superstoreMaLo}}"
+          },
+          "event": [
             {
-              "name": "Tải file Excel mẫu – Nhập thêm hàng",
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{adminToken}}"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/imports/templates/restock",
-                "description": "Tải template .xlsx chuẩn để nhập thêm hàng (nên dùng Send and Download)."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ]
-            },
-            {
-              "name": "Preview nhập thêm hàng – File lỗi (422)",
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{adminToken}}"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/imports/restock/preview",
-                "description": "File chứa số lượng âm (-5) bị từ chối toàn bộ lô; không ghi đè biến preview hợp lệ.",
-                "body": {
-                  "mode": "formdata",
-                  "formdata": [
-                    {
-                      "key": "file",
-                      "type": "file",
-                      "src": "data/samples/import/mau_nhap_them_hang_loi.xlsx"
-                    },
-                    {
-                      "key": "ma_lo",
-                      "type": "text",
-                      "value": "LO-NK-LOI"
-                    }
-                  ]
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
-                    ]
-                  }
-                }
-              ]
-            },
-            {
-              "name": "Preview nhập thêm hàng – File hợp lệ",
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{adminToken}}"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/imports/restock/preview",
-                "description": "Xem trước nhập thêm hàng và lưu maLoNhapKho, maBamNhapKho, maPhienNhapKho.",
-                "body": {
-                  "mode": "formdata",
-                  "formdata": [
-                    {
-                      "key": "file",
-                      "type": "file",
-                      "src": "data/samples/import/mau_nhap_them_hang_hop_le.xlsx"
-                    },
-                    {
-                      "key": "ma_lo",
-                      "type": "text",
-                      "value": "{{maLoNhapKho}}"
-                    }
-                  ]
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                      "const data = pm.response.json();",
-                      "pm.collectionVariables.set('maLoNhapKho', data.ma_lo);",
-                      "pm.collectionVariables.set('maBamNhapKho', data.ma_bam_file);",
-                      "pm.collectionVariables.set('maPhienNhapKho', data.ma_phien_preview);"
-                    ]
-                  }
-                }
-              ]
-            },
-            {
-              "name": "Confirm nhập thêm hàng",
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{adminToken}}"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/imports/{{maLoNhapKho}}/confirm",
-                "description": "Xác nhận nhập thêm hàng theo đúng mã băm và mã phiên preview.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"ma_bam_file\": \"{{maBamNhapKho}}\",\n  \"ma_phien_preview\": \"{{maPhienNhapKho}}\"\n}"
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                      "pm.test('Trạng thái CONFIRMED', () => pm.expect(pm.response.json().trang_thai).to.eql('CONFIRMED'));"
-                    ]
-                  }
-                }
-              ]
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả chi tiết lô Import Superstore', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().loai_import).to.eql('SUPERSTORE');",
+                  "});"
+                ]
+              }
             }
           ]
         },
         {
-          "name": "11.3. Tra cứu lô import",
-          "item": [
-            {
-              "name": "Lấy danh sách các lô import",
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{adminToken}}"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/imports?bo_qua=0&gioi_han=20",
-                "description": "Tra cứu lịch sử các lô import theo loại và trạng thái."
-              },
-              "event": [
+          "name": "Chặn trước khi đọc file lỗi trên database đã nhập (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/superstore/preview",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
                 {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
-                    ]
-                  }
+                  "key": "ma_lo",
+                  "value": "LO-SS-ERR",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "data/samples/import/mau_sai_cau_truc_cot.xlsx"
                 }
               ]
-            },
+            }
+          },
+          "event": [
             {
-              "name": "Xem chi tiết một lô import theo mã lô",
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{adminToken}}"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/imports/{{maLoNhapKho}}",
-                "description": "Xem dữ liệu xem trước, lỗi (nếu có) và kết quả thực thi của lô import."
-              },
-              "event": [
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Chặn nhập lại đúng lô Superstore', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    const result = pm.response.json();",
+                  "    pm.expect(result.da_import_superstore).to.eql(true);",
+                  "    pm.expect(result.ma_lo_da_nhap).to.eql(pm.collectionVariables.get('superstoreMaLo'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chặn xem trước lại Superstore (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/superstore/preview",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
                 {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
-                    ]
-                  }
+                  "key": "ma_lo",
+                  "value": "{{superstoreMaLo}}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "data/Dataset_Superstore.xlsx"
                 }
               ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Chặn nhập lại đúng lô Superstore', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    const result = pm.response.json();",
+                  "    pm.expect(result.da_import_superstore).to.eql(true);",
+                  "    pm.expect(result.ma_lo_da_nhap).to.eql(pm.collectionVariables.get('superstoreMaLo'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chặn xác nhận lại lô đã nhập (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/imports/superstore/{{superstoreMaLo}}/confirm",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_bam_file\": \"{{superstoreMaBam}}\",\n  \"ma_phien_preview\": \"{{superstoreMaPhien}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lô đã xác nhận không thể nhập trùng', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.json().detail).to.include('đã được xác nhận');",
+                  "});"
+                ]
+              }
             }
           ]
         }
@@ -2106,7 +2671,6 @@
     },
     {
       "name": "14. Kiểm thử phân quyền và lỗi nghiệp vụ",
-      "description": "Các tình huống kiểm tra xác thực 401, phân quyền Staff 403 và ràng buộc nghiệp vụ 409/422.",
       "item": [
         {
           "name": "Chặn truy cập khi chưa đăng nhập (401)",
@@ -2225,7 +2789,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/products/OFF-BI-10003350",
+            "url": "{{baseUrl}}/api/products/{{maSanPham}}",
             "description": "Mọi biến động tồn kho phải đi qua dịch vụ kho, không sửa trực tiếp ton_kho.",
             "body": {
               "mode": "raw",
@@ -2287,7 +2851,7 @@
             "description": "Số lượng mua vượt quá tồn kho hiện tại phải bị từ chối và rollback.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ma_dh\": \"DH-THIEU-TON\",\n  \"ma_kh\": \"KH001\",\n  \"chi_tiet\": [\n    {\n      \"ma_sp\": \"OFF-BI-10003350\",\n      \"so_luong\": 99999\n    }\n  ]\n}"
+              "raw": "{\n  \"ma_dh\": \"DH-THIEU-TON\",\n  \"ma_kh\": \"{{demoMaKhachHang}}\",\n  \"chi_tiet\": [\n    {\n      \"ma_sp\": \"{{maSanPham}}\",\n      \"so_luong\": 99999\n    }\n  ]\n}"
             }
           },
           "event": [
@@ -2303,734 +2867,13 @@
           ]
         },
         {
-          "name": "Chặn file Excel sai cấu trúc cột (422)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/imports/restock/preview",
-            "description": "File thiếu cột bắt buộc phải trả HTTP 422.",
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "file",
-                  "type": "file",
-                  "src": "data/samples/import/mau_sai_cau_truc_cot.xlsx"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "15. DEMO – Tổng tồn 41",
-      "description": "Kịch bản nghiệm thu 21 bước chạy độc lập từ database demo sạch (python -m scripts.seed_demo --reset). Kết quả bắt buộc: OFF-BI-10003350 = 24, TEC-AC-10003063 = 17, Tổng tồn cuối = 41, Doanh thu = 900.000 VNĐ.",
-      "item": [
-        {
-          "name": "01. Đăng nhập Admin",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/auth/login",
-            "description": "Đăng nhập admin_01 để lấy adminToken.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ten_dang_nhap\": \"{{adminUsername}}\",\n  \"mat_khau\": \"{{adminPassword}}\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.collectionVariables.set('adminToken', data.access_token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "02. Đăng nhập Staff",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/auth/login",
-            "description": "Đăng nhập staff_01 để lấy staffToken.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ten_dang_nhap\": \"{{staffUsername}}\",\n  \"mat_khau\": \"{{staffPassword}}\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.collectionVariables.set('staffToken', data.access_token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "03. Kiểm tra tồn OFF-BI-10003350 bằng 10",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/products/OFF-BI-10003350",
-            "description": "Xác nhận tồn đầu sản phẩm 1 bằng 10."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Tồn đầu = 10', () => pm.expect(pm.response.json().ton_kho).to.eql(10));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "04. Kiểm tra tồn TEC-AC-10003063 bằng 12",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/products/TEC-AC-10003063",
-            "description": "Xác nhận tồn đầu sản phẩm 2 bằng 12."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Tồn đầu = 12', () => pm.expect(pm.response.json().ton_kho).to.eql(12));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "05. Kiểm tra lịch sử tồn đầu",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/inventory/history?loai_giao_dich=TON_DAU&sap_xep=asc",
-            "description": "Xác nhận đã ghi nhận bản ghi TON_DAU cho 2 sản phẩm demo."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Có ít nhất 2 bản ghi TON_DAU', () => pm.expect(pm.response.json().tong_so).to.be.at.least(2));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "06. Tải file Excel mẫu nhập kho",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/imports/templates/restock",
-            "description": "Tải file mẫu nhập thêm hàng (Send and Download)."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "07. Preview file nhập lỗi, nhận 422",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/imports/restock/preview",
-            "description": "Upload file chứa số lượng -5 để chứng minh phát hiện lỗi dòng/cột và không đổi dữ liệu.",
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "file",
-                  "type": "file",
-                  "src": "data/samples/import/mau_nhap_them_hang_loi.xlsx"
-                },
-                {
-                  "key": "ma_lo",
-                  "type": "text",
-                  "value": "{{demoMaLoNhapKho}}"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "08. Kiểm tra tồn kho giữ nguyên",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/products/OFF-BI-10003350",
-            "description": "Xác nhận tồn OFF-BI-10003350 vẫn bằng 10 sau preview lỗi."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Tồn vẫn = 10', () => pm.expect(pm.response.json().ton_kho).to.eql(10));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "09. Preview file nhập hợp lệ",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/imports/restock/preview",
-            "description": "Preview lô LO-01 nhập +20 cho OFF-BI-10003350 và +5 cho TEC-AC-10003063.",
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "file",
-                  "type": "file",
-                  "src": "data/samples/import/mau_nhap_them_hang_hop_le.xlsx"
-                },
-                {
-                  "key": "ma_lo",
-                  "type": "text",
-                  "value": "{{demoMaLoNhapKho}}"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.collectionVariables.set('demoMaLoNhapKho', data.ma_lo);",
-                  "pm.collectionVariables.set('demoMaBamNhapKho', data.ma_bam_file);",
-                  "pm.collectionVariables.set('demoMaPhienNhapKho', data.ma_phien_preview);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "10. Confirm lô LO-01",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/imports/{{demoMaLoNhapKho}}/confirm",
-            "description": "Xác nhận nhập lô LO-01 bằng mã băm và mã phiên preview.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ma_bam_file\": \"{{demoMaBamNhapKho}}\",\n  \"ma_phien_preview\": \"{{demoMaPhienNhapKho}}\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Trạng thái CONFIRMED', () => pm.expect(pm.response.json().trang_thai).to.eql('CONFIRMED'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "11. Kiểm tra tồn sau nhập bằng 30 và 17",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/imports/{{demoMaLoNhapKho}}",
-            "description": "Kiểm tra kết quả thực thi lô LO-01: OFF-BI-10003350 = 30, TEC-AC-10003063 = 17."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const kq = pm.response.json().ket_qua_thuc_thi.chi_tiet;",
-                  "const map = Object.fromEntries(kq.map(x => [x.ma_sp, x.ton_sau]));",
-                  "pm.test('OFF-BI-10003350 = 30', () => pm.expect(map['OFF-BI-10003350']).to.eql(30));",
-                  "pm.test('TEC-AC-10003063 = 17', () => pm.expect(map['TEC-AC-10003063']).to.eql(17));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "12. Confirm lại, nhận 409",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/imports/{{demoMaLoNhapKho}}/confirm",
-            "description": "Chống nhập trùng: xác nhận lại lô đã CONFIRMED phải trả HTTP 409.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ma_bam_file\": \"{{demoMaBamNhapKho}}\",\n  \"ma_phien_preview\": \"{{demoMaPhienNhapKho}}\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "13. Staff tạo DH-01 bán 6 sản phẩm",
+          "name": "Staff bị chặn Import Dataset Superstore (403)",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Authorization",
                 "value": "Bearer {{staffToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/orders",
-            "description": "Bán 6 sản phẩm OFF-BI-10003350 (đơn giá 150.000 -> thành tiền 900.000 VNĐ, tồn 30 -> 24).",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ma_dh\": \"{{demoMaDonHang01}}\",\n  \"ma_kh\": \"KH001\",\n  \"chi_tiet\": [\n    {\n      \"ma_sp\": \"OFF-BI-10003350\",\n      \"so_luong\": 6\n    }\n  ]\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
-                  "pm.test('Thành tiền = 900000', () => pm.expect(Number(pm.response.json().thanh_tien)).to.eql(900000));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "14. Staff tạo DH-02 bán 2 sản phẩm",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{staffToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/orders",
-            "description": "Bán 2 sản phẩm OFF-BI-10003350 (tồn 24 -> 22).",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ma_dh\": \"{{demoMaDonHang02}}\",\n  \"ma_kh\": \"KH001\",\n  \"chi_tiet\": [\n    {\n      \"ma_sp\": \"OFF-BI-10003350\",\n      \"so_luong\": 2\n    }\n  ]\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "15. Admin hủy DH-02",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/orders/{{demoMaDonHang02}}/cancel",
-            "description": "Hủy đơn DH-02 và hoàn kho +2 cho OFF-BI-10003350 (tồn 22 -> 24)."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "16. Hủy lại DH-02, nhận 409",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/orders/{{demoMaDonHang02}}/cancel",
-            "description": "Chống hoàn kho hai lần: hủy lại đơn đã hủy phải trả HTTP 409."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "17. Tra cứu nhật ký OFF-BI-10003350",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/inventory/history?ma_sp=OFF-BI-10003350&sap_xep=asc",
-            "description": "Kiểm tra đủ 5 giao dịch: TON_DAU (+10), NHAP_EXCEL (+20), BAN_HANG (-6), BAN_HANG (-2), HOAN_HUY_DON (+2)."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Đủ 5 giao dịch', () => pm.expect(pm.response.json().tong_so).to.eql(5));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "18. Xem thẻ kho, tồn cuối bằng 24",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/inventory/products/OFF-BI-10003350/card",
-            "description": "Đối chiếu thẻ kho sản phẩm OFF-BI-10003350: tồn cuối kỳ = 24."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Tồn cuối = 24', () => pm.expect(pm.response.json().ton_cuoi_ky).to.eql(24));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "19. Xem báo cáo kho JSON, tổng tồn bằng 41",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/reports/inventory?ma_sp=OFF-BI-10003350,TEC-AC-10003063&nguong_ton_thap=20",
-            "description": "Đối chiếu Xuất-Nhập-Tồn: 24 + 17 = 41."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Tổng tồn cuối = 41', () => pm.expect(pm.response.json().tong_hop.ton_cuoi_ky).to.eql(41));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "20. Xuất báo cáo kho Excel",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/reports/export/inventory?ma_sp=OFF-BI-10003350,TEC-AC-10003063&nguong_ton_thap=20",
-            "description": "Tải báo cáo kho 3 sheet khớp tổng tồn cuối = 41 (Send and Download)."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Định dạng .xlsx', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "21. Xuất báo cáo kinh doanh Excel",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/reports/export/business?gioi_han_top_sp=20",
-            "description": "Tải báo cáo kinh doanh 4 sheet với doanh thu 900.000 VNĐ (chỉ tính DH-01, loại DH-02 đã hủy)."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Định dạng .xlsx', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'));"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "16. Import Superstore",
-      "description": "Kịch bản kiểm thử độc lập trên môi trường Superstore ({{superstoreBaseUrl}} = http://127.0.0.1:8001, database sales_management_superstore). Không ảnh hưởng dữ liệu Demo ở cổng 8000.",
-      "item": [
-        {
-          "name": "01. Health Check môi trường Superstore",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{superstoreBaseUrl}}/api/health"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200 và nhận diện môi trường superstore', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    const d = pm.response.json();",
-                  "    pm.expect(d.environment).to.eql('superstore');",
-                  "    pm.expect(d.superstore_import_enabled).to.eql(true);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "02. Đăng nhập Admin Superstore",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/auth/login",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ten_dang_nhap\": \"{{adminUsername}}\",\n  \"mat_khau\": \"{{adminPassword}}\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Đăng nhập Admin Superstore thành công', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    const d = pm.response.json();",
-                  "    pm.collectionVariables.set('superstoreAdminToken', d.access_token);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "03. Môi trường Demo chặn Import Superstore (403)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
               }
             ],
             "url": "{{baseUrl}}/api/imports/superstore/preview",
@@ -3051,455 +2894,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Môi trường Demo phải chặn Import Superstore với HTTP 403', function () {",
+                  "pm.test('Staff bị từ chối Import Superstore với HTTP 403', function () {",
                   "    pm.response.to.have.status(403);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "04. Preview Superstore lỗi thiếu sheet (422)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{superstoreAdminToken}}"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/imports/superstore/preview",
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "ma_lo",
-                  "value": "LO-SUPERSTORE-ERR",
-                  "type": "text"
-                },
-                {
-                  "key": "file",
-                  "type": "file",
-                  "src": "data/samples/import/mau_sai_cau_truc_cot.xlsx"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('File thiếu 6 sheet Superstore bị báo lỗi 422', function () {",
-                  "    pm.response.to.have.status(422);",
-                  "    const d = pm.response.json();",
-                  "    pm.expect(d.tong_so_loi).to.be.above(0);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "05. Preview Dataset Superstore hợp lệ",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{superstoreAdminToken}}"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/imports/superstore/preview",
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "ma_lo",
-                  "value": "{{superstoreMaLo}}",
-                  "type": "text"
-                },
-                {
-                  "key": "file",
-                  "type": "file",
-                  "src": "data/Dataset_Superstore.xlsx"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Preview Superstore hợp lệ và trả đúng thống kê', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    const d = pm.response.json();",
-                  "    pm.expect(d.hop_le).to.eql(true);",
-                  "    pm.expect(d.thong_ke.san_pham).to.eql(1862);",
-                  "    pm.expect(d.thong_ke.khach_hang).to.eql(793);",
-                  "    pm.expect(d.thong_ke.don_hang).to.eql(5009);",
-                  "    pm.expect(d.thong_ke.tong_ton_kho).to.eql(487913);",
-                  "    pm.expect(d.thong_ke.tong_doanh_thu).to.eql(59727222326);",
-                  "    pm.collectionVariables.set('superstoreMaLo', d.ma_lo);",
-                  "    pm.collectionVariables.set('superstoreMaBam', d.ma_bam_file);",
-                  "    pm.collectionVariables.set('superstoreMaPhien', d.ma_phien_preview);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "06. Confirm Dataset Superstore",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{superstoreAdminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/imports/superstore/{{superstoreMaLo}}/confirm",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ma_bam_file\": \"{{superstoreMaBam}}\",\n  \"ma_phien_preview\": \"{{superstoreMaPhien}}\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Confirm nhập trọn vẹn Superstore và khởi tạo tồn đầu thành công', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    const d = pm.response.json();",
-                  "    pm.expect(d.trang_thai).to.eql('CONFIRMED');",
-                  "    pm.expect(d.thong_ke.ton_dau).to.eql(1862);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "07. Confirm lại lô Superstore (chống trùng -> 409)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{superstoreAdminToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/imports/superstore/{{superstoreMaLo}}/confirm",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ma_bam_file\": \"{{superstoreMaBam}}\",\n  \"ma_phien_preview\": \"{{superstoreMaPhien}}\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Xác nhận lặp bị chặn với HTTP 409', function () {",
-                  "    pm.response.to.have.status(409);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "08. Đăng nhập Staff Superstore sau import",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/auth/login",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ten_dang_nhap\": \"{{staffUsername}}\",\n  \"mat_khau\": \"{{staffPassword}}\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Đăng nhập Staff sau khi import Superstore thành công', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    pm.collectionVariables.set('superstoreStaffToken', pm.response.json().access_token);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "09. Staff bị chặn gọi Preview Superstore (403)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{superstoreStaffToken}}"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/imports/superstore/preview",
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "file",
-                  "type": "file",
-                  "src": "data/Dataset_Superstore.xlsx"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Staff bị từ chối với HTTP 403', function () {",
-                  "    pm.response.to.have.status(403);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "10. Kiểm tra sản phẩm Superstore",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{superstoreAdminToken}}"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/products?gioi_han=5"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Trả danh sách sản phẩm Superstore', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    pm.expect(pm.response.json().length).to.eql(5);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "11. Kiểm tra khách hàng Superstore",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{superstoreAdminToken}}"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/customers?gioi_han=5"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Trả danh sách khách hàng Superstore', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    pm.expect(pm.response.json().length).to.eql(5);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "12. Kiểm tra đơn hàng Superstore",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{superstoreAdminToken}}"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/orders?gioi_han=5"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Trả danh sách đơn hàng Superstore', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    pm.expect(pm.response.json().length).to.eql(5);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "13. Kiểm tra doanh thu toàn bộ Superstore",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{superstoreAdminToken}}"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/reports/revenue?nhom_theo=year"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Tổng doanh thu Superstore bằng 59.727.222.326 VNĐ', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    const d = pm.response.json();",
-                  "    pm.expect(Number(d.tong_doanh_thu)).to.eql(59727222326);",
-                  "    pm.expect(d.so_don_hoan_thanh).to.eql(5009);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "14. Kiểm tra nhật ký tồn đầu Superstore",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{superstoreAdminToken}}"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/inventory/history?loai_giao_dich=TON_DAU&gioi_han=5"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Có bản ghi tồn đầu TON_DAU', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    pm.expect(pm.response.json().length).to.eql(5);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "15. Chặn hủy đơn lịch sử Superstore (409)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{superstoreAdminToken}}"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/orders/CA-2011-100006/cancel"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Đơn lịch sử không có BAN_HANG bị chặn hủy với HTTP 409', function () {",
-                  "    pm.response.to.have.status(409);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "16. Xuất Excel báo cáo kinh doanh Superstore",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{superstoreAdminToken}}"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/reports/export/business"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Xuất báo cáo kinh doanh Excel thành công', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "17. Xuất Excel báo cáo kho Superstore",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{superstoreAdminToken}}"
-              }
-            ],
-            "url": "{{superstoreBaseUrl}}/api/reports/export/inventory"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Xuất báo cáo kho Excel thành công', function () {",
-                  "    pm.response.to.have.status(200);",
                   "});"
                 ]
               }

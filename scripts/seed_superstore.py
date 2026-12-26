@@ -1,11 +1,7 @@
-"""Script nạp toàn bộ dữ liệu từ data/Dataset_Superstore.xlsx vào 8 bảng PostgreSQL.
+"""Nạp 8 bảng trên PostgreSQL Local trống có tên kết thúc bằng _test.
 
-CẢNH BÁO QUAN TRỌNG:
-- Script này thực thi `TRUNCATE ... RESTART IDENTITY CASCADE`, sẽ XÓA TOÀN BỘ dữ liệu hiện có
-  bao gồm cả các bản ghi trong bảng `lich_su_kho` và `lo_import` (do CASCADE khóa ngoại).
-- Chỉ dùng để nạp dữ liệu ban đầu trên CSDL thử nghiệm/mới tinh; KHÔNG chạy lại lên CSDL đang có
-  dữ liệu vận hành. Để nâng cấp cấu trúc không mất dữ liệu, dùng `python -m scripts.migrate`.
-- Logic đọc và chuẩn hóa dữ liệu được tái sử dụng trực tiếp từ `app/services/superstore_import.py`.
+Không xóa dữ liệu. Để chạy ứng dụng và tạo tồn đầu, dùng Import Superstore
+trên giao diện sau khi khởi tạo Admin bằng scripts.init_superstore_db.
 """
 
 from __future__ import annotations
@@ -13,14 +9,16 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from sqlalchemy import text
+from sqlalchemy import select, text
+from sqlalchemy.engine import URL
+from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 
 THU_MUC_GOC = Path(__file__).resolve().parents[1]
 if str(THU_MUC_GOC) not in sys.path:
     sys.path.insert(0, str(THU_MUC_GOC))
 
-from app.database import SessionLocal, khoi_tao_csdl
+from app.database import Base, SessionLocal
 from app.models import (
     ChiTietDonHang,
     DonHang,
@@ -53,8 +51,40 @@ __all__ = [
 ]
 
 
+def kiem_tra_dich_seed(url: URL) -> None:
+    """Từ chối cấu hình mơ hồ trước khi mở kết nối hoặc tạo bảng."""
+    if (
+        url.get_backend_name() != "postgresql"
+        or url.host not in {"localhost", "127.0.0.1", "::1"}
+        or not (url.database or "").endswith("_test")
+        or set(url.query) - {"sslmode"}
+    ):
+        raise ValueError("Chỉ nạp thử trên PostgreSQL Local có tên database kết thúc bằng _test.")
+
+
+def tao_bang_thu_nghiem_trong(db: Session) -> None:
+    url = db.get_bind().url
+    kiem_tra_dich_seed(url)
+    ten_db, local = db.execute(text(
+        "SELECT current_database(), inet_server_addr() IS NULL OR "
+        "inet_server_addr() IN (inet '127.0.0.1', inet '::1')"
+    )).one()
+    if ten_db != url.database or not local:
+        raise ValueError("Kết nối thực tế không khớp database thử nghiệm cục bộ.")
+    Base.metadata.create_all(db.connection())
+    kiem_tra_bang_trong(db)
+
+
+def kiem_tra_bang_trong(db: Session) -> None:
+    for bang in Base.metadata.sorted_tables:
+        if db.scalar(select(bang.select().exists())):
+            raise ValueError(f"Bảng {bang.name} đã có dữ liệu. Dừng nạp thử.")
+
+
 def nap_du_lieu_superstore(duong_dan_excel: Path) -> None:
-    """Xóa dữ liệu cũ trên CSDL thử nghiệm và nạp toàn bộ dữ liệu đã chuẩn hóa VNĐ vào 8 bảng."""
+    """Chỉ thêm dữ liệu trên database thử nghiệm trống, không reset."""
+    with SessionLocal() as session:
+        kiem_tra_dich_seed(session.get_bind().url)
     print(f"Đang đọc và chuẩn hóa dữ liệu từ: {duong_dan_excel} ...")
     noi_dung = duong_dan_excel.read_bytes()
     ket_qua = phan_tich_va_chuan_hoa_superstore(
@@ -71,17 +101,9 @@ def nap_du_lieu_superstore(duong_dan_excel: Path) -> None:
 
     ds_tai_khoan = tao_danh_sach_tai_khoan_co_mat_khau(ket_qua.ds_tai_khoan_meta)
 
-    khoi_tao_csdl()
     db = SessionLocal()
     try:
-        print("Đang xóa dữ liệu thử nghiệm cũ trên 8 bảng...")
-        db.execute(
-            text(
-                "TRUNCATE TABLE ctdh, don_hang, san_pham, nha_cung_cap, "
-                "loai_sp, khach_hang, tai_khoan, nhan_vien RESTART IDENTITY CASCADE"
-            )
-        )
-
+        tao_bang_thu_nghiem_trong(db)
         print("Đang nạp dữ liệu vào PostgreSQL...")
         chen_theo_lo(db, NhanVien, ket_qua.ds_nhan_vien)
         chen_theo_lo(db, TaiKhoan, ds_tai_khoan)

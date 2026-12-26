@@ -26,28 +26,9 @@ export const state = {
   cart: new Map(),
   customer: null,
   pending: false,
-  env: {
-    environment: 'demo',
-    superstore_import_enabled: false,
-    peer_urls: { demo: 'http://127.0.0.1:8000/', superstore: 'http://127.0.0.1:8001/' },
-  },
   dashboardFilter: null,
 };
 export const admin = () => state.user?.vai_tro === 'ADMIN';
-export const isSuperstore = () => state.env?.environment === 'superstore';
-export async function loadEnv() {
-  try {
-    const info = await api('health');
-    state.env = {
-      environment: info?.environment === 'superstore' ? 'superstore' : 'demo',
-      superstore_import_enabled: Boolean(info?.superstore_import_enabled),
-      peer_urls: info?.peer_urls || state.env.peer_urls,
-    };
-    return { ok: true, info };
-  } catch (err) {
-    return { ok: false, error: err };
-  }
-}
 export const empty = (text) =>
   '<div class="empty"><span class="square">' + icon('PackageOpen') + '</span>' + esc(text) + '</div>';
 export const badge = (s, off = false) =>
